@@ -10,6 +10,7 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
@@ -120,17 +121,29 @@ class MainViewModel @Inject constructor(
 
     fun startDownload(update: UpdateChecker.Update) {
         if (downloadListenersRegistered) return
-        val folder = File(appContext.externalCacheDir, "updates").apply { mkdirs() }
-        val file = File(folder, update.assetName)
-        downloadFile = file
-        appContext.registerReceiver(downloadStateReceiver, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE))
-        appContext.contentResolver.registerContentObserver(DOWNLOADS_URI, true, downloadObserver)
-        downloadListenersRegistered = true
-        val request = DownloadManager.Request(Uri.parse(update.assetUrl))
-            .setDescription(appContext.getString(R.string.download_manager_description))
-            .setTitle(appContext.getString(R.string.app_name))
-            .setDestinationUri(Uri.fromFile(file))
-        requestId = downloadManager.enqueue(request)
+        try {
+            val folder = File(appContext.externalCacheDir, "updates").apply { mkdirs() }
+            val file = File(folder, update.assetName).also { it.delete() }
+            downloadFile = file
+            ContextCompat.registerReceiver(
+                appContext,
+                downloadStateReceiver,
+                IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
+                ContextCompat.RECEIVER_EXPORTED,
+            )
+            appContext.contentResolver.registerContentObserver(DOWNLOADS_URI, true, downloadObserver)
+            downloadListenersRegistered = true
+            val request = DownloadManager.Request(Uri.parse(update.assetUrl))
+                .setDescription(appContext.getString(R.string.download_manager_description))
+                .setTitle(appContext.getString(R.string.app_name))
+                .setDestinationUri(Uri.fromFile(file))
+            requestId = downloadManager.enqueue(request)
+        } catch (e: Exception) {
+            Timber.e(e, "Could not start the update download")
+            requestId = null
+            stopDownloadListeners()
+            _downloadState.value = State.Failed
+        }
     }
 
     fun cancelDownload() {
@@ -164,7 +177,7 @@ class MainViewModel @Inject constructor(
         if (!downloadListenersRegistered) return
         downloadListenersRegistered = false
         runCatching { appContext.unregisterReceiver(downloadStateReceiver) }
-        appContext.contentResolver.unregisterContentObserver(downloadObserver)
+        runCatching { appContext.contentResolver.unregisterContentObserver(downloadObserver) }
     }
 
     private fun <T> queryDownload(id: Long, read: (Cursor) -> T): T? =
@@ -176,17 +189,20 @@ class MainViewModel @Inject constructor(
         override fun onReceive(context: Context, intent: Intent?) {
             val id = requestId ?: return
             if (intent?.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L) != id) return
-            val success = queryDownload(id) { cursor ->
-                cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) ==
-                    DownloadManager.STATUS_SUCCESSFUL
-            } == true
+            val success = runCatching {
+                queryDownload(id) { cursor ->
+                    cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) ==
+                        DownloadManager.STATUS_SUCCESSFUL
+                }
+            }.getOrNull() == true
             stopDownloadListeners()
             val file = downloadFile
-            _downloadState.value = if (success && file != null) {
-                State.Done(FileProvider.getUriForFile(appContext, BuildConfig.APPLICATION_ID + ".provider", file))
-            } else {
-                State.Failed
-            }
+            val uri = if (success && file != null) {
+                runCatching {
+                    FileProvider.getUriForFile(appContext, BuildConfig.APPLICATION_ID + ".provider", file)
+                }.onFailure { Timber.e(it, "Could not share the downloaded update") }.getOrNull()
+            } else null
+            _downloadState.value = if (uri != null) State.Done(uri) else State.Failed
         }
     }
 
@@ -194,11 +210,13 @@ class MainViewModel @Inject constructor(
         override fun onChange(selfChange: Boolean, uri: Uri?) {
             val id = requestId ?: return
             if (!downloadListenersRegistered) return
-            val progress = queryDownload(id) { cursor ->
-                val total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
-                val done = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
-                if (total > 0) (done * 100.0 / total).roundToInt() else 0
-            } ?: 0
+            val progress = runCatching {
+                queryDownload(id) { cursor ->
+                    val total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+                    val done = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                    if (total > 0) (done * 100.0 / total).roundToInt() else 0
+                }
+            }.getOrNull() ?: 0
             _downloadState.value = State.Downloading(progress)
         }
     }

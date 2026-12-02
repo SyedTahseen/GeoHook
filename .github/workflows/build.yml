@@ -1,10 +1,5 @@
 name: Build & Release
 
-# - Every push / PR to main builds debug APKs (full + foss) you can download from the run page.
-# - Pushing a tag like v0.0.8 builds signed release APKs (version name and code are taken
-#   from the tag) and publishes a GitHub Release, which is what the in-app updater looks at.
-# - "Run workflow" (manual) builds both flavors on demand.
-
 on:
   push:
     branches: [main, master]
@@ -32,7 +27,6 @@ jobs:
           - flavor: foss
             task: Foss
     env:
-      # Signing is optional: needs STORE (base64 keystore) and LOCAL (base64 local.properties).
       HAS_SIGNING: ${{ secrets.STORE != '' && secrets.LOCAL != '' }}
       IS_TAG: ${{ startsWith(github.ref, 'refs/tags/v') }}
     steps:
