@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Dialog window surface (same fill + radius as popup menus), with room around it for the shadow -->
 <inset xmlns:android="http://schemas.android.com/apk/res/android"
     android:insetLeft="@dimen/ds_dialog_inset"
     android:insetTop="@dimen/ds_dialog_inset"

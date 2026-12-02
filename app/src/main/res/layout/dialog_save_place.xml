@@ -1,8 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  Body of the "Save place" dialog. The title and the Cancel / Save buttons come from the
-  standard dialog (MaterialAlertDialogBuilder) so this dialog matches all the others.
--->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"

@@ -14,7 +14,6 @@ import com.google.android.gms.maps.model.Marker
 import com.google.android.gms.maps.model.MarkerOptions
 import io.github.syedtahseen.geohook.R
 
-/** Map screen for the "full" flavor: Google Maps. Shared behaviour lives in [BaseMapActivity]. */
 class MapActivity : BaseMapActivity(), OnMapReadyCallback, GoogleMap.OnMapClickListener {
 
     private lateinit var mMap: GoogleMap
@@ -68,7 +67,6 @@ class MapActivity : BaseMapActivity(), OnMapReadyCallback, GoogleMap.OnMapClickL
             uiSettings.isMyLocationButtonEnabled = false
             uiSettings.isZoomControlsEnabled = false
             uiSettings.isCompassEnabled = false
-            // keep map controls clear of the search bar / chips (top) and the FAB column (bottom)
             setPadding(
                 0,
                 resources.getDimensionPixelSize(R.dimen.ds_map_inset_top),
@@ -80,7 +78,6 @@ class MapActivity : BaseMapActivity(), OnMapReadyCallback, GoogleMap.OnMapClickL
             lat = viewModel.getLat
             lon = viewModel.getLng
             val saved = LatLng(lat, lon)
-            // the marker only shows while a location is actually being set
             mMarker = addMarker(
                 MarkerOptions()
                     .position(saved)

@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- DESIGN SYSTEM · easing for in-place changes such as press feedback (standard) -->
 <pathInterpolator xmlns:android="http://schemas.android.com/apk/res/android"
     android:controlX1="0.2"
     android:controlY1="0"

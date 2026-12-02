@@ -1,12 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  DESIGN SYSTEM · DIMENSION TOKENS
-  One scale for spacing, sizes, radii, strokes, elevation and type. Add a new token here
-  before using a new number anywhere else.
--->
 <resources>
-
-    <!-- Spacing: 4dp grid -->
     <dimen name="ds_space_4">4dp</dimen>
     <dimen name="ds_space_8">8dp</dimen>
     <dimen name="ds_space_12">12dp</dimen>
@@ -14,61 +7,50 @@
     <dimen name="ds_space_24">24dp</dimen>
     <dimen name="ds_space_32">32dp</dimen>
 
-    <!-- Layout -->
-    <dimen name="ds_screen_edge">@dimen/ds_space_16</dimen>          <!-- horizontal gutter on every screen -->
-    <dimen name="ds_inset_top_fallback">@dimen/ds_space_24</dimen>                  <!-- status-bar guess before real insets arrive -->
+    <dimen name="ds_screen_edge">@dimen/ds_space_16</dimen>
+    <dimen name="ds_inset_top_fallback">@dimen/ds_space_24</dimen>
 
-    <!-- Sizes -->
     <dimen name="ds_size_icon">24dp</dimen>
-    <dimen name="ds_size_icon_fab">28dp</dimen>                        <!-- map FAB glyphs (inside 56dp buttons) -->
+    <dimen name="ds_size_icon_fab">28dp</dimen>
     <dimen name="ds_size_icon_small">20dp</dimen>
-    <dimen name="ds_size_icon_circle">40dp</dimen>                    <!-- tonal circle behind list icons -->
+    <dimen name="ds_size_icon_circle">40dp</dimen>
     <dimen name="ds_size_logo">48dp</dimen>
-    <dimen name="ds_size_touch">48dp</dimen>                          <!-- minimum tap target -->
-    <dimen name="ds_size_compact">40dp</dimen>                        <!-- chips, tonal + dialog buttons -->
-    <dimen name="ds_size_control">56dp</dimen>                        <!-- search bar, FABs, text fields, headers -->
-    <dimen name="ds_size_row">64dp</dimen>                            <!-- two-line list rows -->
+    <dimen name="ds_size_touch">48dp</dimen>
+    <dimen name="ds_size_compact">40dp</dimen>
+    <dimen name="ds_size_control">56dp</dimen>
+    <dimen name="ds_size_row">64dp</dimen>
     <dimen name="ds_size_button_min_width">64dp</dimen>
     <dimen name="ds_size_menu_min_width">200dp</dimen>
     <dimen name="ds_size_joystick">100dp</dimen>
-    <dimen name="ds_size_empty_icon">72dp</dimen>                     <!-- tonal circle on empty states -->
+    <dimen name="ds_size_empty_icon">72dp</dimen>
 
-    <!-- Strokes -->
     <dimen name="ds_stroke_hairline">1dp</dimen>
     <dimen name="ds_stroke_focus">2dp</dimen>
 
-    <!-- Corner radii -->
-    <dimen name="ds_radius_small">12dp</dimen>                        <!-- text fields -->
-    <dimen name="ds_radius_medium">16dp</dimen>                       <!-- every floating surface: FABs, dialogs, menus, cards, snackbar -->
-    <dimen name="ds_radius_large">24dp</dimen>                        <!-- large Material components (sheets, pickers) -->
-    <dimen name="ds_radius_pill">100dp</dimen>                        <!-- search, chips, name pill (clamps to half the height) -->
+    <dimen name="ds_radius_small">12dp</dimen>
+    <dimen name="ds_radius_medium">16dp</dimen>
+    <dimen name="ds_radius_large">24dp</dimen>
+    <dimen name="ds_radius_pill">100dp</dimen>
 
-    <!-- Elevation -->
-    <dimen name="ds_elevation_float">4dp</dimen>                      <!-- floating controls + bottom nav -->
-    <dimen name="ds_elevation_overlay">8dp</dimen>                    <!-- suggestions card, popup menus -->
+    <dimen name="ds_elevation_float">4dp</dimen>
+    <dimen name="ds_elevation_overlay">8dp</dimen>
 
-    <!-- Dialogs & menus -->
     <dimen name="ds_dialog_padding">@dimen/ds_space_24</dimen>
-    <dimen name="ds_dialog_inset">@dimen/ds_space_16</dimen>                        <!-- transparent margin around dialog surface -->
+    <dimen name="ds_dialog_inset">@dimen/ds_space_16</dimen>
     <dimen name="ds_menu_inset">@dimen/ds_space_8</dimen>
 
-    <!-- Map: space the map's own controls (Google / MapLibre logo, compass) keep clear of what floats over it -->
-    <dimen name="ds_map_inset_top">120dp</dimen>                      <!-- status bar + search bar + chips -->
+    <dimen name="ds_map_inset_top">120dp</dimen>
     <dimen name="ds_map_inset_bottom">@dimen/ds_space_24</dimen>
-    <dimen name="ds_map_logo_bottom">112dp</dimen>                    <!-- bottom navigation + a gap -->
+    <dimen name="ds_map_logo_bottom">112dp</dimen>
 
-    <!-- Progress -->
     <dimen name="ds_progress_thickness">6dp</dimen>
     <dimen name="ds_progress_corner">3dp</dimen>
 
-    <!-- Type scale (see values/type.xml) -->
     <dimen name="ds_text_headline">24sp</dimen>
     <dimen name="ds_text_title">20sp</dimen>
     <dimen name="ds_text_body">16sp</dimen>
     <dimen name="ds_text_label">14sp</dimen>
     <dimen name="ds_text_caption">12sp</dimen>
 
-    <!-- Alpha -->
     <item name="ds_alpha_scrim" format="float" type="dimen">0.5</item>
-
 </resources>

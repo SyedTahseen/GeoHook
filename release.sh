@@ -1,8 +1,4 @@
 #!/bin/bash
-# Usage: ./release.sh v1.2.3
-# Tags the current commit and pushes the tag. GitHub Actions then builds the signed APKs
-# (full + foss), takes the version from the tag and publishes the GitHub Release.
-
 set -e
 
 if [ -z "$1" ]; then
@@ -11,8 +7,8 @@ if [ -z "$1" ]; then
 fi
 
 VERSION_STRING="$1"
-if [[ ! $VERSION_STRING =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  echo "Invalid version string format. Must be in the format 'v*.*.*' (e.g., v1.2.3)"
+if [[ ! $VERSION_STRING =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+  echo "Invalid version string format. Must be in the format 'v1.1' or 'v1.2.3'"
   exit 1
 fi
 

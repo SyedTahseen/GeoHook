@@ -40,7 +40,5 @@
             android:layout_marginTop="@dimen/ds_space_12"
             android:textAppearance="@style/TextAppearance.DS.Body"
             android:textColor="@color/ds_text_secondary" />
-
     </LinearLayout>
-
 </LinearLayout>

@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Single text field inside a standard dialog (rename place, accuracy) -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -13,5 +12,4 @@
         android:id="@+id/search_edittxt"
         style="@style/Widget.DS.Input"
         android:inputType="text" />
-
 </LinearLayout>

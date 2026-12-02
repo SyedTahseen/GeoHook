@@ -12,7 +12,6 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <!-- Explore: search + map-type chips float over the map -->
     <LinearLayout
         android:id="@+id/topBar"
         android:layout_width="match_parent"
@@ -34,7 +33,6 @@
             android:layout_height="wrap_content"
             android:clipChildren="false"
             android:clipToPadding="false">
-
             <HorizontalScrollView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -101,7 +99,6 @@
         android:layout_alignParentBottom="true"
         app:menu="@menu/bottom_nav" />
 
-    <!-- Explore: map actions -->
     <LinearLayout
         android:id="@+id/fabColumn"
         android:layout_width="wrap_content"
@@ -126,7 +123,6 @@
             android:contentDescription="@string/getlocation_desc"
             app:icon="@drawable/ic_my_location" />
 
-        <!-- Start and stop share one slot so they can swap in place without moving the column -->
         <FrameLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -148,7 +144,6 @@
         </FrameLayout>
     </LinearLayout>
 
-    <!-- You (saved places) -->
     <LinearLayout
         android:id="@+id/youPanel"
         style="@style/Widget.DS.Panel"
@@ -171,7 +166,6 @@
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="match_parent">
-
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/favorites_list"
                 android:layout_width="match_parent"
@@ -179,7 +173,6 @@
                 android:clipToPadding="false"
                 android:paddingBottom="@dimen/ds_space_16" />
 
-            <!-- Empty state: shown while there are no saved places -->
             <LinearLayout
                 android:id="@+id/emptyText"
                 style="@style/Widget.DS.EmptyState"
@@ -207,7 +200,6 @@
         </FrameLayout>
     </LinearLayout>
 
-    <!-- Settings -->
     <LinearLayout
         android:id="@+id/settingsPanel"
         style="@style/Widget.DS.Panel"
@@ -228,5 +220,4 @@
             android:layout_height="0dp"
             android:layout_weight="1" />
     </LinearLayout>
-
 </RelativeLayout>

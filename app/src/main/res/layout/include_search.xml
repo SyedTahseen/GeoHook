@@ -44,5 +44,4 @@
         android:padding="@dimen/ds_space_8"
         android:visibility="gone"
         tools:visibility="visible" />
-
 </RelativeLayout>

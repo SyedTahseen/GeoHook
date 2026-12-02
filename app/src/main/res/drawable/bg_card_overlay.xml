@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Raised card that overlays the map: search suggestions -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <corners android:radius="@dimen/ds_radius_medium" />
     <solid android:color="@color/ds_surface_raised" />

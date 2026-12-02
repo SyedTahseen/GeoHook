@@ -1,10 +1,6 @@
-// Top-level build file where you can add configuration options common to all sub-projects/modules.
 buildscript {
     dependencies {
-        // AGP 9 has built-in Kotlin (org.jetbrains.kotlin.android is no longer applied).
-        // Its default KGP is older, so pin the newer one here.
         classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21'
-        // Hilt 2.59+ requires AGP 9+
         classpath 'com.google.dagger:hilt-android-gradle-plugin:2.60'
     }
 }

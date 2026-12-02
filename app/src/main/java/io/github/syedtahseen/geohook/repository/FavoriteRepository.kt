@@ -18,7 +18,6 @@ class FavoriteRepository @Inject constructor(private val favoriteDao: FavoriteDa
 
     suspend fun getAllOnce(): List<Favorite> = favoriteDao.getAllOnce()
 
-    /** Replaces every saved place with [items]; ids are reassigned 0..n-1 (first item = oldest). */
     suspend fun replaceAll(items: List<Favorite>) {
         favoriteDao.deleteAll()
         items.forEachIndexed { i, f -> favoriteDao.insertFavorite(f.copy(id = i.toLong())) }

@@ -1,14 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  DESIGN SYSTEM · THEME
-  Maps the tokens onto Material 3's colour roles, type roles and shape scale so that every
-  Material component (switch, dialog, nav bar, progress, buttons, …) inherits the same look
-  automatically. Keep this file declarative: values come from colors / dimens / type / shapes.
--->
 <resources>
     <style name="Theme.GeoHook" parent="Theme.Material3.DayNight.NoActionBar">
-
-        <!-- Colour roles -->
         <item name="colorPrimary">@color/ds_accent</item>
         <item name="colorOnPrimary">@color/ds_on_accent</item>
         <item name="colorPrimaryContainer">@color/ds_primary_container</item>
@@ -35,7 +27,6 @@
         <item name="android:textColorHint">@color/ds_text_secondary</item>
         <item name="elevationOverlayEnabled">false</item>
 
-        <!-- Type roles -->
         <item name="android:fontFamily">sans-serif</item>
         <item name="textAppearanceHeadlineSmall">@style/TextAppearance.DS.Headline</item>
         <item name="textAppearanceTitleLarge">@style/TextAppearance.DS.Title</item>
@@ -48,19 +39,16 @@
         <item name="textAppearanceLabelMedium">@style/TextAppearance.DS.Caption</item>
         <item name="textAppearanceLabelSmall">@style/TextAppearance.DS.Caption</item>
 
-        <!-- Shape scale -->
         <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.DS.Small</item>
         <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.DS.Medium</item>
         <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.DS.Large</item>
 
-        <!-- System bars -->
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">@bool/lightStatusNav</item>
         <item name="android:windowLightNavigationBar">@bool/lightStatusNav</item>
         <item name="android:overScrollMode">@integer/overscroll_enabled</item>
 
-        <!-- Component themes -->
         <item name="preferenceTheme">@style/Theme.DS.Preference</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.DS.AlertDialog</item>
         <item name="alertDialogTheme">@style/ThemeOverlay.DS.AlertDialog</item>
@@ -75,6 +63,5 @@
         <item name="listPreferredItemPaddingRight">@dimen/ds_space_16</item>
         <item name="listPreferredItemPaddingStart">@dimen/ds_space_16</item>
         <item name="listPreferredItemPaddingEnd">@dimen/ds_space_16</item>
-
     </style>
 </resources>

@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- DESIGN SYSTEM · dialog / popup enter: fade + small scale-up -->
 <set xmlns:android="http://schemas.android.com/apk/res/android"
     android:interpolator="@interpolator/ds_decelerate">
     <alpha

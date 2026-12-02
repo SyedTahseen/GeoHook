@@ -75,7 +75,6 @@ import java.io.IOException
 @AndroidEntryPoint
 abstract class BaseMapActivity: AppCompatActivity() {
 
-    /** The position currently selected on the map (what Start will apply). */
     protected var lat: Double = PrefManager.getLat
     protected var lon: Double = PrefManager.getLng
     protected val viewModel by viewModels<MainViewModel>()
@@ -89,19 +88,13 @@ abstract class BaseMapActivity: AppCompatActivity() {
         LocationServices.getFusedLocationProviderClient(this)
     }
 
-    // ---- implemented by the map-library specific MapActivity (src/full, src/foss)
-
-    /** True while no position marker is shown (nothing selected yet, or spoofing was stopped). */
     protected abstract fun isMarkerHidden(): Boolean
     protected abstract fun initializeMap()
 
-    /** Moves the camera to [lat]/[lon] (zoomed in) and puts the marker there. */
     protected abstract fun moveMapToNewLocation()
 
-    /** Shows the marker at the given position, creating it if needed. */
     protected abstract fun placeMarker(latitude: Double, longitude: Double)
 
-    /** Hides / removes the marker. */
     protected abstract fun clearMarker()
     protected open fun applyMapType(type: Int) {}
 
@@ -153,7 +146,6 @@ abstract class BaseMapActivity: AppCompatActivity() {
         setupSearchSuggestions()
     }
 
-    /** Wires the floating buttons: save place, my location, start / stop spoofing. */
     private fun setupButtons() {
         binding.addfavorite.setOnClickListener { addFavoriteDialog() }
         binding.getlocation.setOnClickListener { getLastLocation() }
@@ -186,7 +178,6 @@ abstract class BaseMapActivity: AppCompatActivity() {
         }
     }
 
-    /** Looks [input] up (as "lat, lon" or as an address) and moves the map there. */
     private fun search(input: String) {
         val coordinates = parseCoordinates(input)
         if (coordinates == null && !isNetworkConnected()) {
@@ -231,7 +222,6 @@ abstract class BaseMapActivity: AppCompatActivity() {
         data class Failed(val message: String) : SearchResult
     }
 
-    /** Same press feedback on every floating control (see ui/design/DsMotion.kt). */
     private fun setupPressFeedback() {
         mapTypeChips.values.forEach { it.dsPressable() }
         listOf(
@@ -243,7 +233,6 @@ abstract class BaseMapActivity: AppCompatActivity() {
         ).forEach { it.dsPressable() }
     }
 
-    // ---- Search suggestions (like Google Maps) ----
     private data class Suggestion(val title: String, val subtitle: String, val lat: Double, val lon: Double)
 
     private var suggestionJob: Job? = null
@@ -263,7 +252,7 @@ abstract class BaseMapActivity: AppCompatActivity() {
                     return
                 }
                 suggestionJob = lifecycleScope.launch {
-                    delay(400) // debounce while typing
+                    delay(400)
                     val results = fetchSuggestions(query)
                     if (results.isEmpty()) hideSuggestions() else showSuggestions(results)
                 }
@@ -312,7 +301,6 @@ abstract class BaseMapActivity: AppCompatActivity() {
         binding.suggestionsCard.dsHide()
     }
 
-    /** Shows the tapped map position as "lat, lon" in the search bar (without triggering suggestions). */
     protected fun showCoordinatesInSearch(latitude: Double, longitude: Double) {
         hideSuggestions()
         val box = binding.search.searchBox
@@ -325,7 +313,6 @@ abstract class BaseMapActivity: AppCompatActivity() {
             .hideSoftInputFromWindow(box.windowToken, 0)
     }
 
-    /** A position was picked on the map: remember it, show the marker and echo it in the search bar. */
     protected fun selectPosition(latitude: Double, longitude: Double) {
         lat = latitude
         lon = longitude
@@ -367,8 +354,6 @@ abstract class BaseMapActivity: AppCompatActivity() {
         syncMapType()
     }
 
-    // Highlights the selected pill and applies the map style if it changed
-    // (also picks up changes made from the Settings screen).
     private fun syncMapType() {
         val type = PrefManager.mapType.coerceIn(1, 4)
         mapTypeChips.forEach { (t, chip) -> chip.isSelected = (t == type) }
@@ -386,8 +371,6 @@ abstract class BaseMapActivity: AppCompatActivity() {
     private fun isNightMode(): Boolean =
         (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 
-    // Status bar icons: always light over the map (blue / satellite), dark only on the
-    // white You/Settings panels in light theme. Nav bar follows the light bottom bar.
     private fun updateSystemBarIcons(tabId: Int) {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         val onMap = tabId == R.id.nav_explore
@@ -395,7 +378,6 @@ abstract class BaseMapActivity: AppCompatActivity() {
         controller.isAppearanceLightNavigationBars = !isNightMode()
     }
 
-    // The first call (restoring the saved tab at start-up) is instant; every later switch animates.
     private var tabsReady = false
 
     private fun showTab(tabId: Int) {
@@ -410,8 +392,6 @@ abstract class BaseMapActivity: AppCompatActivity() {
             else -> null
         }
         if (target != null) {
-            // The incoming panel fades in on top of the outgoing one; the outgoing panel is only
-            // removed once the new one is fully opaque, so the map never peeks through.
             target.bringToFront()
             target.dsShow(animate) { panels.filter { it !== target }.forEach { it.dsHide(animate = false) } }
         } else {
@@ -441,7 +421,6 @@ abstract class BaseMapActivity: AppCompatActivity() {
         private const val PERMISSION_ID = 42
         private val COORDINATE_REGEX = Regex("[-+]?\\d{1,3}([.]\\d+)?, *[-+]?\\d{1,3}([.]\\d+)?")
 
-        /** "lat, lon" -> pair, or null when [text] isn't a coordinate pair within valid ranges. */
         private fun parseCoordinates(text: String): Pair<Double, Double>? {
             if (!COORDINATE_REGEX.matches(text)) return null
             val (latitude, longitude) = text.split(",").map { it.trim().toDouble() }
@@ -486,13 +465,11 @@ abstract class BaseMapActivity: AppCompatActivity() {
         copyButton.setOnClickListener {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText("coordinates", coords))
-            // Confirm in place (the dialog sits above any snackbar): the icon turns into a check, then reverts.
             copyButton.setImageResource(R.drawable.ic_check)
             copyButton.announceForAccessibility(getString(R.string.coordinates_copied))
             copyButton.removeCallbacks(revertCopyIcon)
             copyButton.postDelayed(revertCopyIcon, resources.getInteger(R.integer.ds_motion_confirm).toLong())
         }
-        // Title + Cancel / Save come from the standard dialog so this matches every other dialog.
         val saveDialog = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.add_fav_dialog_title)
             .setView(view)
@@ -637,7 +614,6 @@ abstract class BaseMapActivity: AppCompatActivity() {
     private fun showDownloadDialog(update: UpdateChecker.Update) {
         val view = layoutInflater.inflate(R.layout.update_dialog, null)
         val progress = view.findViewById<LinearProgressIndicator>(R.id.update_download_progress)
-        // Title and Cancel come from the standard dialog; the layout only holds the progress bar.
         val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.download_manager_description)
             .setView(view)
@@ -657,7 +633,7 @@ abstract class BaseMapActivity: AppCompatActivity() {
                     }
                     is MainViewModel.State.Failed -> {
                         showToast(getString(R.string.bs_update_download_failed))
-                        viewModel.cancelDownload() // back to Idle so the next attempt starts clean
+                        viewModel.cancelDownload()
                         dialog.dismiss()
                     }
                     MainViewModel.State.Idle -> {}
@@ -685,7 +661,6 @@ abstract class BaseMapActivity: AppCompatActivity() {
         notificationsChannel.cancelAllNotifications(this)
     }
 
-    // Get current location
     @SuppressLint("MissingPermission")
     protected fun getLastLocation() {
         if (!checkPermissions()) {

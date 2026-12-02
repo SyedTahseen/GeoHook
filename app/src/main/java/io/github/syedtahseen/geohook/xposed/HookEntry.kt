@@ -4,7 +4,6 @@ import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface
 import io.github.syedtahseen.geohook.utils.PrefKeys
 
-/** Modern libxposed module entry point; listed in META-INF/xposed/java_init.list. */
 class HookEntry : XposedModule() {
 
     private val hooks by lazy { LocationHook(this, Xshare(getRemotePreferences(PrefKeys.REMOTE_GROUP))) }

@@ -22,12 +22,10 @@ import org.json.JSONObject
 
 object PrefManager {
 
-    // keys the Xposed hooks read (mirrored by RemotePrefs)
     private val syncedKeys = setOf(
         START, LATITUDE, LONGITUDE, HOOKED_SYSTEM, RANDOM_POSITION, ACCURACY
     )
 
-    // must stay referenced, SharedPreferences only holds listeners weakly
     private val syncListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key in syncedKeys) RemotePrefs.sync()
     }
@@ -38,10 +36,6 @@ object PrefManager {
         }
     }
 
-    /**
-     * Current value of every key the hooks read, falling back to the app's own defaults, so the
-     * hooks always see exactly what the Settings screen shows (not their own separate defaults).
-     */
     fun syncSnapshot(): Map<String, Any?> = mapOf(
         START to isStarted,
         LATITUDE to pref.getFloat(LATITUDE, DEFAULT_LAT),
@@ -80,7 +74,6 @@ object PrefManager {
         get() = pref.getInt(DARK_THEME, AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
         set(value) = pref.edit().putInt(DARK_THEME, value).apply()
 
-    /** The "Check for updates" switch. (The stored key keeps its old name so settings and backups carry over.) */
     var isUpdateCheckEnabled: Boolean
         get() = pref.getBoolean(UPDATE_CHECK, false)
         set(value) = pref.edit().putBoolean(UPDATE_CHECK, value).apply()
@@ -89,7 +82,6 @@ object PrefManager {
         get() = pref.getBoolean(JOYSTICK, false)
         set(value) = pref.edit().putBoolean(JOYSTICK, value).apply()
 
-    /** Settings that are included in a backup (not the currently mocked location). */
     fun exportSettings(): Map<String, Any?> = mapOf(
         DARK_THEME to darkTheme,
         MAP_TYPE to mapType,
@@ -108,7 +100,6 @@ object PrefManager {
         if (o.has(UPDATE_CHECK)) isUpdateCheckEnabled = o.getBoolean(UPDATE_CHECK)
     }
 
-    /** Stores the mocked location and whether spoofing is on. [apply][SharedPreferences.Editor.apply] persists asynchronously. */
     fun update(start: Boolean, la: Double, ln: Double) {
         pref.edit()
             .putFloat(LATITUDE, la.toFloat())

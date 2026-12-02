@@ -13,11 +13,6 @@ import javax.inject.Inject
 
 class UpdateChecker @Inject constructor(private val gitHubService: GitHubService) {
 
-    /**
-     * Asks GitHub for the latest release. Returns it when update checks are switched on and the
-     * release differs from the installed version; null when up to date, switched off, or the
-     * request / response is unusable (offline, rate limited, incomplete release).
-     */
     suspend fun fetchAvailableUpdate(): Update? = withContext(Dispatchers.IO) {
         if (!PrefManager.isUpdateCheckEnabled) return@withContext null
         val release = try {
@@ -30,7 +25,6 @@ class UpdateChecker @Inject constructor(private val gitHubService: GitHubService
         val tag = release.tagName
         if (tag == null || tag == "v" + BuildConfig.TAG_NAME) return@withContext null
 
-        // Prefer the APK built for this flavor (full / foss); fall back to any APK in the release.
         val apks = release.assets?.filter { it.name?.endsWith(".apk") == true }
         val asset = apks?.firstOrNull { it.name?.contains("-${BuildConfig.FLAVOR}-") == true }
             ?: apks?.firstOrNull()

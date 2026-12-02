@@ -15,11 +15,6 @@ import java.util.Random
 import kotlin.math.PI
 import kotlin.math.cos
 
-/**
- * Location hooks, written against the modern libxposed API.
- * Behaviour is unchanged from the legacy version, except that "is the spoof active?" is now
- * checked each time a hooked method runs instead of once when the hook is installed.
- */
 class LocationHook(
     private val module: XposedModule,
     private val settings: Xshare
@@ -68,7 +63,6 @@ class LocationHook(
         }
     }
 
-    /** A fresh location at the spoofed position, based on [origin] when there is one. */
     private fun spoofedFrom(origin: Location?): Location {
         val location: Location
         if (origin == null) {
@@ -93,7 +87,6 @@ class LocationHook(
         return location
     }
 
-    /** The location returned by "last known location" style calls. */
     private fun spoofedLastKnown(provider: String, withAccuracy: Boolean): Location {
         val location = Location(provider)
         location.time = System.currentTimeMillis() - 300
@@ -115,8 +108,6 @@ class LocationHook(
     }
 
     private fun systemActive() = settings.isStarted && settings.isHookedSystem
-
-    // ---------------------------------------------------------------- system_server
 
     @SuppressLint("NewApi")
     fun hookSystemServer(classLoader: ClassLoader) {
@@ -167,7 +158,7 @@ class LocationHook(
 
         for (method in service.declaredMethods) {
             if (method.name == "getLastLocation" && method.returnType == Location::class.java) {
-                // params: String, LastLocationRequest, String, String
+
                 intercept(method) { chain ->
                     if (!systemActive()) chain.proceed()
                     else {
@@ -194,8 +185,6 @@ class LocationHook(
             }
         }
     }
-
-    // ---------------------------------------------------------------- app processes
 
     fun hookApp(packageName: String) {
         if (ignorePkg.contains(packageName)) return

@@ -19,7 +19,6 @@ import org.maplibre.android.maps.OnMapReadyCallback
 import org.maplibre.android.maps.Style
 import org.maplibre.android.maps.SupportMapFragment
 
-/** Map screen for the "foss" flavor: MapLibre. Shared behaviour lives in [BaseMapActivity]. */
 class MapActivity : BaseMapActivity(), OnMapReadyCallback, MapLibreMap.OnMapClickListener {
 
     private lateinit var mMap: MapLibreMap
@@ -55,16 +54,15 @@ class MapActivity : BaseMapActivity(), OnMapReadyCallback, MapLibreMap.OnMapClic
     }
 
     private fun styleUrlFor(type: Int): String = when (type) {
-        2 -> "mapbox://styles/mapbox/satellite-v9" // Satellite (imagery only)
-        3 -> "mapbox://styles/mapbox/outdoors-v12" // Terrain
-        4 -> "mapbox://styles/mapbox/satellite-streets-v12" // Hybrid (imagery + labels/roads)
+        2 -> "mapbox://styles/mapbox/satellite-v9"
+        3 -> "mapbox://styles/mapbox/outdoors-v12"
+        4 -> "mapbox://styles/mapbox/satellite-streets-v12"
         else -> "mapbox://styles/mapbox/streets-v12"
     }
 
     private fun hasLocationPermission(): Boolean =
         ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
-    /** Shows the blue "my location" dot; [trackCamera] also makes the camera follow it. */
     private fun enableLocationComponent(style: Style, trackCamera: Boolean) {
         val locationComponent = mMap.locationComponent
         locationComponent.activateLocationComponent(
@@ -111,7 +109,6 @@ class MapActivity : BaseMapActivity(), OnMapReadyCallback, MapLibreMap.OnMapClic
             }
             uiSettings.setAllGesturesEnabled(true)
             uiSettings.setCompassEnabled(true)
-            // margins are in px: derive them from the same dp tokens as the Google map variant
             val edge = resources.getDimensionPixelSize(R.dimen.ds_screen_edge)
             uiSettings.setCompassMargins(
                 0,

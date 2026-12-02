@@ -82,7 +82,6 @@ class SettingsFragment : PreferenceFragmentCompat() {
                 }
                 val count = viewModel.importBackup(text)
                 AppCompatDelegate.setDefaultNightMode(PrefManager.darkTheme)
-                // recreate() tears this screen down, so queue the message for the new instance
                 PendingMessage.text = getString(R.string.backup_restored, count)
                 activity?.recreate()
             } catch (e: Exception) {
@@ -93,8 +92,6 @@ class SettingsFragment : PreferenceFragmentCompat() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        // Rows draw their own divider (see layout/pref_item.xml); remove the list's built-in one
-        // so we don't get a second line under each row.
         setDivider(null)
     }
 
@@ -105,7 +102,6 @@ class SettingsFragment : PreferenceFragmentCompat() {
         findPreference<EditTextPreference>(PrefKeys.ACCURACY)?.let {
             it.summary = "${PrefManager.accuracy} m"
             it.setOnPreferenceChangeListener { preference, newValue ->
-                // the hooks parse this as a float, so reject anything that isn't a plain number ("1.2.3", ".")
                 if ((newValue as String).toFloatOrNull() == null) {
                     requireContext().showToast(getString(R.string.enter_valid_input))
                     false
@@ -157,8 +153,6 @@ class SettingsFragment : PreferenceFragmentCompat() {
         }
     }
 
-    // Preference dialogs (list / text) are built here with MaterialAlertDialogBuilder so they
-    // use the same styling as every other dialog in the app.
     override fun onDisplayPreferenceDialog(preference: Preference) {
         val ctx = requireContext()
         when (preference) {
@@ -199,7 +193,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
         }
     }
 
-    @Suppress("DEPRECATION") // still reports this app's own services, which is all we need
+    @Suppress("DEPRECATION")
     private fun isJoystickRunning(): Boolean {
         val manager = requireContext().getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         return manager.getRunningServices(Int.MAX_VALUE)

@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Body of the "Downloading update" dialog. Title and Cancel come from the standard dialog (MaterialAlertDialogBuilder). -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -21,5 +20,4 @@
         app:trackCornerRadius="@dimen/ds_progress_corner"
         app:trackThickness="@dimen/ds_progress_thickness"
         tools:progress="50" />
-
 </FrameLayout>

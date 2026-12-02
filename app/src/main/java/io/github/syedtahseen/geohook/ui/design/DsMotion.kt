@@ -12,25 +12,10 @@ import androidx.annotation.IntegerRes
 import androidx.annotation.InterpolatorRes
 import io.github.syedtahseen.geohook.R
 
-/**
- * DESIGN SYSTEM · MOTION
- *
- * Every animation in the app goes through here (or through res/anim) so timing and easing stay
- * consistent. Durations come from res/values/motion.xml and easing from res/interpolator/.
- *
- *  - [dsPressable]  press feedback: the view dips slightly under the finger and springs back
- *  - [dsShow]/[dsHide]  appear / disappear with a fade, either rising a little or popping in
- *
- * Show/hide are safe to call repeatedly and in quick succession: a new call cancels the previous
- * one and carries on from the view's current state, so nothing flickers or gets stuck.
- */
-
-/** How a view arrives / leaves. */
 enum class DsEnter {
-    /** Fade while drifting up from a small offset. Panels, cards. */
+
     RISE,
 
-    /** Fade while scaling up from slightly smaller. Buttons. */
     POP,
 }
 
@@ -86,7 +71,6 @@ private fun View.runMotion(
     set.start()
 }
 
-/** Makes the view appear. [onEnd] runs once it has fully arrived (immediately when [animate] is false). */
 fun View.dsShow(
     animate: Boolean = true,
     enter: DsEnter = DsEnter.RISE,
@@ -120,7 +104,6 @@ fun View.dsShow(
     )
 }
 
-/** Makes the view disappear (GONE). [onEnd] runs once it is gone (immediately when [animate] is false). */
 fun View.dsHide(
     animate: Boolean = true,
     enter: DsEnter = DsEnter.RISE,
@@ -147,10 +130,6 @@ fun View.dsHide(
     )
 }
 
-/**
- * Press feedback for tappable controls. Never consumes the touch, so click listeners, ripples
- * and scrolling containers keep working exactly as before.
- */
 @SuppressLint("ClickableViewAccessibility")
 fun View.dsPressable() {
     setOnTouchListener { v, event ->

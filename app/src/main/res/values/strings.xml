@@ -1,6 +1,4 @@
 <resources>
-
-    <!-- Home -->
     <string name="app_name">GeoHook</string>
     <string name="xposed_desc">A GPS setter based on the Xposed framework.</string>
     <string name="search_here">Search here</string>
@@ -21,27 +19,21 @@
     <string name="getlocation_desc">Get current location</string>
     <string name="addfavorite_desc">Save</string>
 
-    <!-- Errors -->
     <string name="error_xposed_module_missing">Xposed module is not enabled</string>
     <string name="error_xposed_module_missing_desc">Enable this module in LSPosed Manager</string>
 
-    <!-- About -->
     <string name="about">About</string>
     <string name="about_info">Brought to you by \n@SyedTahseen (2026-2027) \n@jqssun (2024-2025) \n@Android1500 (2022-2023) \n\nA GPS setter based on the Xposed framework.</string>
 
-    <!-- Update -->
     <string name="download_manager_description">Downloading update</string>
     <string name="update_button">Update</string>
     <string name="update_available">Update available</string>
     <string name="bs_update_download_failed">Failed</string>
 
-
-    <!-- Dialog -->
     <string name="add_fav_dialog_title">Save</string>
     <string name="location_not_select">Location not selected</string>
     <string name="save">Save</string>
 
-    <!-- SettingActivity -->
     <string name="xposed">Xposed</string>
     <string name="settings">Settings</string>
     <string name="settings_of_accuracy">Accuracy</string>

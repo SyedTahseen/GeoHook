@@ -4,15 +4,10 @@ import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
 import timber.log.Timber
 
-/**
- * Connects to the Xposed framework and mirrors the settings the hooks need into the module's
- * remote preferences (replaces the old world-readable prefs + XSharedPreferences).
- */
 object RemotePrefs {
     @Volatile
     private var service: XposedService? = null
 
-    /** True once the framework has connected, i.e. the module is enabled. */
     val isConnected: Boolean
         get() = service != null
 
@@ -29,7 +24,6 @@ object RemotePrefs {
         })
     }
 
-    /** Copies the relevant local settings to the framework; no-op while not connected. */
     fun sync() {
         val s = service ?: return
         try {

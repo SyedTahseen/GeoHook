@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- DESIGN SYSTEM · SHAPE TOKENS. Mapped onto Material's small / medium / large component shapes in themes.xml. -->
 <resources>
-
     <style name="ShapeAppearance.DS.Small" parent="">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">@dimen/ds_radius_small</item>
@@ -16,5 +14,4 @@
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">@dimen/ds_radius_large</item>
     </style>
-
 </resources>

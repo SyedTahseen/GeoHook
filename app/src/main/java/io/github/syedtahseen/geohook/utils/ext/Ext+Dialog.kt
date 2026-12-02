@@ -8,10 +8,6 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.github.syedtahseen.geohook.BuildConfig
 import io.github.syedtahseen.geohook.R
 
-/**
- * Every dialog in the app goes through here so they all share exactly the same surface as the
- * three-dot popup menu (see drawable/bg_dialog.xml), instead of Material's computed tint.
- */
 fun AlertDialog.applyAppStyle(): AlertDialog {
     window?.setBackgroundDrawableResource(R.drawable.bg_dialog)
     return this
@@ -21,7 +17,6 @@ fun MaterialAlertDialogBuilder.createStyled(): AlertDialog = create().applyAppSt
 
 fun MaterialAlertDialogBuilder.showStyled(): AlertDialog = createStyled().also { it.show() }
 
-/** The one About dialog (opened from Settings): app name, version and credits. */
 fun Context.showAboutDialog(): AlertDialog {
     val view = LayoutInflater.from(this).inflate(R.layout.about, null).apply {
         findViewById<TextView>(R.id.design_about_title).text = getString(R.string.app_name)

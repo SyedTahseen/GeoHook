@@ -3,10 +3,6 @@ package io.github.syedtahseen.geohook.xposed
 import android.content.SharedPreferences
 import io.github.syedtahseen.geohook.utils.PrefKeys
 
-/**
- * Reads the app's settings inside the hooked process. [prefs] are the module's remote
- * preferences (see RemotePrefs in the app), which update live when the app changes them.
- */
 class Xshare(private val prefs: SharedPreferences) {
 
     val isStarted: Boolean

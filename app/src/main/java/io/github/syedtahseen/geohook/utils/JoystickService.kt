@@ -17,7 +17,6 @@ import io.github.syedtahseen.geohook.R
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Floating on-screen joystick that nudges the mocked location. */
 class JoystickService : Service() {
 
     private var wm: WindowManager? = null
@@ -33,7 +32,6 @@ class JoystickService : Service() {
         joystickContainerView = container
 
         val joystick = container.findViewById<JoystickView>(R.id.joystickView_right)
-        // On release, re-save the current position so the hooks pick up the final value.
         joystick.setOnTouchListener { _, event ->
             if (event.action == MotionEvent.ACTION_UP) {
                 updateLocation(PrefManager.getLat, PrefManager.getLng)
@@ -42,7 +40,7 @@ class JoystickService : Service() {
         }
         joystick.setOnMoveListener { angle, strength, _ ->
             val radians = Math.toRadians(angle.toDouble())
-            val step = strength / 30 // integer steps: weak pushes (< 30%) don't move
+            val step = strength / 30
             updateLocation(
                 lat = PrefManager.getLat + sin(radians) / 100000.0 * step,
                 lon = PrefManager.getLng + cos(radians) / 100000.0 * step,

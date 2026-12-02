@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- DESIGN SYSTEM · COLOR TOKENS (dark). Same names as values/colors.xml. Each layer is lighter than the one beneath it. -->
 <resources>
-
     <color name="ds_accent">#6FA3FF</color>
     <color name="ds_on_accent">#0B2A66</color>
     <color name="ds_primary_container">#1B2F5E</color>
@@ -21,5 +19,4 @@
     <color name="ds_outline">#33FFFFFF</color>
     <color name="ds_outline_strong">#48484A</color>
     <color name="ds_ripple">#33FFFFFF</color>
-
 </resources>

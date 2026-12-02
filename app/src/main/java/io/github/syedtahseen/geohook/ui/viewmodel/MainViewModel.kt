@@ -56,16 +56,12 @@ class MainViewModel @Inject constructor(
     val isStarted = PrefManager.isStarted
     val mapType = PrefManager.mapType
 
-    // ---- saved places
-
-    /** Saved places, newest first. Collected once and shared, so re-creating the screen never adds a collector. */
     val allFavList: StateFlow<List<Favorite>> = favoriteRepository.allFavorites
         .catch { e -> Timber.e(e, "Failed to load saved places") }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _response = MutableLiveData<Long>()
 
-    /** Result of the last [storeFavorite]: the new row id, or [SAVE_FAILED]. */
     val response: LiveData<Long> = _response
 
     fun storeFavorite(address: String, lat: Double, lon: Double) = onIO {
@@ -86,32 +82,24 @@ class MainViewModel @Inject constructor(
         favoriteRepository.deleteFavorite(favorite)
     }
 
-    // ---- mocked location
-
     fun update(start: Boolean, la: Double, ln: Double) {
         PrefManager.update(start, la, ln)
     }
-
-    // ---- Xposed module state
 
     private val _isXposed = MutableLiveData(true)
     val isXposed: LiveData<Boolean> = _isXposed
 
     fun updateXposedState() {
         onMain {
-            // the framework connects shortly after launch; only report "missing" if it never does
             if (!RemotePrefs.isConnected) delay(2000)
             _isXposed.value = RemotePrefs.isConnected
         }
     }
 
-    // ---- backup
-
     suspend fun exportBackup(): String = withContext(Dispatchers.IO) {
         BackupManager.build(favoriteRepository.getAllOnce())
     }
 
-    /** Applies the backup; returns how many places were restored. */
     suspend fun importBackup(text: String): Int = withContext(Dispatchers.IO) {
         val parsed = BackupManager.parse(text)
         PrefManager.importSettings(parsed.settings)
@@ -119,11 +107,8 @@ class MainViewModel @Inject constructor(
         parsed.favorites.size
     }
 
-    // ---- app updates
-
     private val _availableUpdate = MutableStateFlow<UpdateChecker.Update?>(null)
 
-    /** The newer release found on GitHub, or null. */
     val availableUpdate: StateFlow<UpdateChecker.Update?> = _availableUpdate.asStateFlow()
 
     private val _downloadState = MutableStateFlow<State>(State.Idle)
@@ -133,9 +118,8 @@ class MainViewModel @Inject constructor(
     private var downloadFile: File? = null
     private var downloadListenersRegistered = false
 
-    // Got idea from https://github.com/KieronQuinn/DarQ for Check Update
     fun startDownload(update: UpdateChecker.Update) {
-        if (downloadListenersRegistered) return // already downloading
+        if (downloadListenersRegistered) return
         val folder = File(appContext.externalCacheDir, "updates").apply { mkdirs() }
         val file = File(folder, update.assetName)
         downloadFile = file
@@ -149,7 +133,6 @@ class MainViewModel @Inject constructor(
         requestId = downloadManager.enqueue(request)
     }
 
-    /** Aborts a running download (if any) and returns to [State.Idle]. */
     fun cancelDownload() {
         requestId?.let { downloadManager.remove(it) }
         requestId = null
@@ -157,7 +140,6 @@ class MainViewModel @Inject constructor(
         _downloadState.value = State.Idle
     }
 
-    /** Called once the update has been handed to the installer: forget it. */
     fun clearUpdate() {
         _availableUpdate.value = null
         _downloadState.value = State.Idle
@@ -193,7 +175,6 @@ class MainViewModel @Inject constructor(
     private val downloadStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent?) {
             val id = requestId ?: return
-            // ignore other apps' (or other) downloads finishing
             if (intent?.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L) != id) return
             val success = queryDownload(id) { cursor ->
                 cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) ==
@@ -212,7 +193,7 @@ class MainViewModel @Inject constructor(
     private val downloadObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean, uri: Uri?) {
             val id = requestId ?: return
-            if (!downloadListenersRegistered) return // finished or cancelled while this change was queued
+            if (!downloadListenersRegistered) return
             val progress = queryDownload(id) { cursor ->
                 val total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
                 val done = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
@@ -235,7 +216,6 @@ class MainViewModel @Inject constructor(
     }
 
     init {
-        // Runs last so every property it touches is already initialised.
         viewModelScope.launch {
             withContext(Dispatchers.IO) { checkUpdates.clearCachedDownloads(appContext) }
             _availableUpdate.value = checkUpdates.fetchAvailableUpdate()
@@ -243,7 +223,6 @@ class MainViewModel @Inject constructor(
     }
 
     companion object {
-        /** Value of [response] when saving a place failed. */
         const val SAVE_FAILED = -1L
         private val DOWNLOADS_URI: Uri = Uri.parse("content://downloads/my_downloads")
     }

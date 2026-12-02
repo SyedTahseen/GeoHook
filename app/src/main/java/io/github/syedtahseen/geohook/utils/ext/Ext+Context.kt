@@ -10,12 +10,6 @@ import android.widget.Toast
 import com.google.android.material.snackbar.Snackbar
 import io.github.syedtahseen.geohook.R
 
-/**
- * Transient feedback. Every message in the app goes through here so it is shown the same way:
- * a themed snackbar (see Widget.DS.Snackbar) floating just above the bottom navigation.
- * Falls back to a system toast only when there is no visible activity to host it
- * (e.g. called from a service).
- */
 fun Context.showToast(msg: String) {
     val activity = generateSequence<Context>(this) { (it as? ContextWrapper)?.baseContext }
         .filterIsInstance<Activity>()
@@ -31,10 +25,6 @@ fun Context.showToast(msg: String) {
     }.show()
 }
 
-/**
- * A message to show once the next activity instance is up. Lets a screen say something and then
- * call recreate() without the snackbar being torn down with the old instance.
- */
 object PendingMessage {
     @Volatile
     var text: String? = null
@@ -46,7 +36,6 @@ object PendingMessage {
     }
 }
 
-/** True when the active network can reach the internet. */
 fun Context.isNetworkConnected(): Boolean {
     val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     val capabilities = manager.getNetworkCapabilities(manager.activeNetwork)

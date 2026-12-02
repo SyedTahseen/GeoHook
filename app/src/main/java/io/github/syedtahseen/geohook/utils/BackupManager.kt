@@ -7,13 +7,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Reads/writes the backup file: all settings plus every saved location, as JSON. */
 object BackupManager {
     private const val APP = "geohook"
-    private const val LEGACY_APP = "gps_setter" // backups made before the rename still restore
+    private const val LEGACY_APP = "gps_setter"
     private const val VERSION = 1
 
-    /** e.g. geohook-2026-01-05.json */
     fun fileName(now: Date = Date()): String =
         "geohook-" + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(now) + ".json"
 
@@ -35,7 +33,6 @@ object BackupManager {
 
     class Parsed(val settings: JSONObject, val favorites: List<Favorite>)
 
-    /** @throws IllegalArgumentException if the text is not a valid backup of this app */
     fun parse(text: String): Parsed {
         val root = try { JSONObject(text) } catch (e: Exception) {
             throw IllegalArgumentException("Not a valid backup file")

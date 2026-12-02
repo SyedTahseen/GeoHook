@@ -5,7 +5,6 @@
     android:layout_height="match_parent"
     android:orientation="vertical">
 
-    <!-- Overlay drawn above other apps: theme-independent tokens (see colors.xml) -->
     <io.github.controlwear.virtual.joystick.android.JoystickView
         android:id="@+id/joystickView_right"
         android:layout_width="@dimen/ds_size_joystick"
@@ -17,5 +16,4 @@
         custom:JV_borderColor="@color/ds_on_primary"
         custom:JV_borderWidth="@dimen/ds_space_8"
         custom:JV_buttonColor="@color/ds_primary" />
-
 </RelativeLayout>

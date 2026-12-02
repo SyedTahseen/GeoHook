@@ -1,16 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  DESIGN SYSTEM · COMPONENT STYLES
-  Every reusable piece of UI is defined once here and applied through the style attribute (Widget.DS.*).
-  Layouts only add what is unique to that screen (id, text, position).
-
-  Sections: Surfaces · Lists · Empty states · Inputs · Buttons · Chips · Navigation · Preferences · Dialogs · Menus · Snackbar
--->
 <resources>
-
-    <!-- ===================== Surfaces ===================== -->
-
-    <!-- Full-screen tab panel (Saved / Settings) -->
     <style name="Widget.DS.Panel" parent="">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">match_parent</item>
@@ -22,7 +11,6 @@
         <item name="android:visibility">gone</item>
     </style>
 
-    <!-- Title row at the top of a panel -->
     <style name="Widget.DS.PanelHeader" parent="">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
@@ -42,16 +30,12 @@
         <item name="android:textAppearance">@style/TextAppearance.DS.Headline</item>
     </style>
 
-    <!-- Hairline divider -->
     <style name="Widget.DS.Divider" parent="">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">@dimen/ds_stroke_hairline</item>
         <item name="android:background">@color/ds_outline</item>
     </style>
 
-    <!-- ===================== Lists ===================== -->
-
-    <!-- Two-line row: [icon circle] title / subtitle [widget] -->
     <style name="Widget.DS.ListRow" parent="">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
@@ -93,9 +77,6 @@
         <item name="android:textAppearance">@style/TextAppearance.DS.BodySmall</item>
     </style>
 
-    <!-- ===================== Empty states ===================== -->
-
-    <!-- Centered stack: [tonal icon circle] title / hint. Shown when a list has nothing to show. -->
     <style name="Widget.DS.EmptyState" parent="">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
@@ -129,8 +110,6 @@
         <item name="android:textAppearance">@style/TextAppearance.DS.BodySmall</item>
     </style>
 
-    <!-- ===================== Inputs ===================== -->
-
     <style name="Widget.DS.Input" parent="Widget.AppCompat.EditText">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
@@ -145,9 +124,6 @@
         <item name="android:textColorHint">@color/ds_text_secondary</item>
     </style>
 
-    <!-- ===================== Buttons ===================== -->
-
-    <!-- Square-ish map button that floats over the map -->
     <style name="Widget.DS.Fab" parent="Widget.Material3.Button.UnelevatedButton">
         <item name="android:layout_width">@dimen/ds_size_control</item>
         <item name="android:layout_height">@dimen/ds_size_control</item>
@@ -169,13 +145,11 @@
         <item name="rippleColor">@color/ds_ripple</item>
     </style>
 
-    <!-- Filled primary action: set location -->
     <style name="Widget.DS.Fab.Primary">
         <item name="backgroundTint">@color/ds_primary</item>
         <item name="iconTint">@color/ds_on_primary</item>
     </style>
 
-    <!-- Destructive primary action: stop (unset) location -->
     <style name="Widget.DS.Fab.Danger">
         <item name="backgroundTint">@color/ds_danger</item>
         <item name="iconTint">@color/ds_on_danger</item>
@@ -198,7 +172,6 @@
         <item name="rippleColor">@color/ds_ripple</item>
     </style>
 
-    <!-- 48dp icon-only tap target (e.g. copy, more) -->
     <style name="Widget.DS.IconButton" parent="">
         <item name="android:layout_width">@dimen/ds_size_touch</item>
         <item name="android:layout_height">@dimen/ds_size_touch</item>
@@ -208,8 +181,6 @@
         <item name="android:scaleType">center</item>
         <item name="android:tint">@color/ds_text_primary</item>
     </style>
-
-    <!-- ===================== Chips ===================== -->
 
     <style name="Widget.DS.Chip" parent="">
         <item name="android:layout_width">wrap_content</item>
@@ -229,8 +200,6 @@
         <item name="android:textColor">@color/ds_chip_content</item>
     </style>
 
-    <!-- ===================== Navigation ===================== -->
-
     <style name="Widget.DS.BottomNav" parent="Widget.Material3.BottomNavigationView">
         <item name="android:background">@color/ds_surface_nav</item>
         <item name="android:elevation">@dimen/ds_elevation_float</item>
@@ -247,8 +216,6 @@
     <style name="Widget.DS.BottomNav.Indicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
         <item name="android:color">@color/ds_primary_container</item>
     </style>
-
-    <!-- ===================== Preferences (Settings) ===================== -->
 
     <style name="Theme.DS.Preference" parent="@style/PreferenceThemeOverlay">
         <item name="preferenceCategoryStyle">@style/Widget.DS.Pref.Category</item>
@@ -291,8 +258,6 @@
         <item name="iconSpaceReserved">false</item>
     </style>
 
-    <!-- ===================== Dialogs ===================== -->
-
     <style name="ThemeOverlay.DS.AlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
         <item name="colorSurface">@color/ds_surface_raised</item>
         <item name="colorSurfaceContainerHigh">@color/ds_surface_raised</item>
@@ -332,8 +297,6 @@
         <item name="android:lineSpacingMultiplier">1.2</item>
     </style>
 
-    <!-- ===================== Menus ===================== -->
-
     <style name="Widget.DS.PopupMenu" parent="Widget.Material3.PopupMenu">
         <item name="android:popupBackground">@drawable/bg_menu</item>
         <item name="android:popupElevation">@dimen/ds_elevation_overlay</item>
@@ -345,9 +308,6 @@
         <item name="android:popupBackground">@drawable/bg_menu</item>
     </style>
 
-    <!-- ===================== Snackbar ===================== -->
-
-    <!-- Transient feedback ("Location set", "Backup saved"…). Replaces system toasts so every message is themed. -->
     <style name="Widget.DS.Snackbar" parent="Widget.Material3.Snackbar">
         <item name="android:layout_margin">@dimen/ds_screen_edge</item>
         <item name="android:elevation">@dimen/ds_elevation_overlay</item>
@@ -360,5 +320,4 @@
         <item name="android:textColor">@color/ds_on_surface_inverse</item>
         <item name="android:maxLines">3</item>
     </style>
-
 </resources>

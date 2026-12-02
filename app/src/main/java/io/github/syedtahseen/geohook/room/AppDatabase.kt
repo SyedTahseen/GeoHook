@@ -12,7 +12,6 @@ abstract class AppDatabase : RoomDatabase() {
     class Callback @Inject constructor() : RoomDatabase.Callback() {
         override fun onCreate(db: SupportSQLiteDatabase) {
             super.onCreate(db)
-            // Starter places shown in the "You" tab on a fresh install. Higher id = listed first.
             val defaults = listOf(
                 Triple("Eiffel Tower, Paris", 48.858370, 2.294481),
                 Triple("Times Square, New York", 40.758000, -73.985500),
