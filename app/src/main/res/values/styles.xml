@@ -145,6 +145,60 @@
         <item name="rippleColor">@color/ds_ripple</item>
     </style>
 
+    <style name="Widget.DS.Button.Filled" parent="Widget.Material3.Button.UnelevatedButton">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">@dimen/ds_size_control</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textAppearance">@style/TextAppearance.DS.Label</item>
+        <item name="android:textColor">@color/ds_on_primary</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="cornerRadius">@dimen/ds_radius_small</item>
+        <item name="backgroundTint">@color/ds_primary</item>
+        <item name="iconGravity">textStart</item>
+        <item name="iconPadding">@dimen/ds_space_8</item>
+        <item name="iconSize">@dimen/ds_size_icon</item>
+        <item name="iconTint">@color/ds_on_primary</item>
+        <item name="rippleColor">@color/ds_ripple</item>
+    </style>
+    <style name="Widget.DS.Fab.Field">
+        <item name="android:elevation">0dp</item>
+        <item name="backgroundTint">@color/ds_surface_variant</item>
+        <item name="cornerRadius">@dimen/ds_radius_small</item>
+    </style>
+    <style name="Widget.DS.Button.Mode" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">@dimen/ds_size_control</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:saveEnabled">false</item>
+        <item name="cornerRadius">@dimen/ds_radius_small</item>
+        <item name="iconGravity">textStart</item>
+        <item name="iconPadding">0dp</item>
+        <item name="iconTint">@color/ds_text_primary</item>
+    </style>
+    <style name="Widget.DS.FormLabel" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">@dimen/ds_space_16</item>
+        <item name="android:textAppearance">@style/TextAppearance.DS.Caption</item>
+    </style>
+    <style name="Widget.DS.StatRow" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">@dimen/ds_space_8</item>
+        <item name="android:orientation">horizontal</item>
+    </style>
+    <style name="Widget.DS.StatLabel" parent="">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:textAppearance">@style/TextAppearance.DS.Caption</item>
+    </style>
+    <style name="Widget.DS.StatValue" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:text">@string/route_none</item>
+        <item name="android:textAppearance">@style/TextAppearance.DS.Label</item>
+    </style>
     <style name="Widget.DS.Fab.Primary">
         <item name="backgroundTint">@color/ds_primary</item>
         <item name="iconTint">@color/ds_on_primary</item>

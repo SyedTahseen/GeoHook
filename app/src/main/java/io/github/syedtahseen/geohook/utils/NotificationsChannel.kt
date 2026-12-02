@@ -9,22 +9,35 @@ import androidx.core.app.NotificationManagerCompat
 import io.github.syedtahseen.geohook.R
 class NotificationsChannel{
 
-    private fun createChannelIfNeeded(context: Context) {
-        NotificationChannelCompat.Builder("set.location", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            setName(context.getString(R.string.title))
-            setDescription(context.getString(R.string.des))
+    private fun createChannelIfNeeded(
+        context: Context,
+        id: String,
+        name: String,
+        description: String?,
+        importance: Int
+    ) {
+        NotificationChannelCompat.Builder(id, importance).apply {
+            setName(name)
+            description?.let { setDescription(it) }
         }.build().also {
             NotificationManagerCompat.from(context).createNotificationChannel(it)
         }
     }
 
-    private fun createNotification(context: Context, options: (NotificationCompat.Builder) -> Unit): Notification {
-        createChannelIfNeeded(context)
-        return NotificationCompat.Builder(context, "set.location").apply { options(this) }.build()
+    fun createNotification(
+        context: Context,
+        channelId: String = LOCATION_CHANNEL,
+        channelName: String = context.getString(R.string.title),
+        channelDescription: String? = context.getString(R.string.des),
+        importance: Int = NotificationManager.IMPORTANCE_DEFAULT,
+        options: (NotificationCompat.Builder) -> Unit
+    ): Notification {
+        createChannelIfNeeded(context, channelId, channelName, channelDescription, importance)
+        return NotificationCompat.Builder(context, channelId).apply { options(this) }.build()
     }
 
     fun showNotification(context: Context, options: (NotificationCompat.Builder) -> Unit): Notification {
-        val notification = createNotification(context, options)
+        val notification = createNotification(context, options = options)
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         notificationManager.notify(123, notification)
         return notification
@@ -33,5 +46,9 @@ class NotificationsChannel{
     fun cancelAllNotifications(context: Context) {
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         notificationManager.cancelAll()
+    }
+
+    private companion object {
+        const val LOCATION_CHANNEL = "set.location"
     }
 }

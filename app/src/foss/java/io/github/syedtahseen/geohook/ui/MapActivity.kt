@@ -97,6 +97,11 @@ class MapActivity : BaseMapActivity(), OnMapReadyCallback, MapLibreMap.OnMapClic
         placeMarker(lat, lon)
     }
 
+    override fun followMap(latitude: Double, longitude: Double) {
+        if (!::mMap.isInitialized) return
+        mMap.animateCamera(CameraUpdateFactory.newLatLng(LatLng(latitude, longitude)))
+    }
+
     override fun onMapReady(mapLibreMap: MapLibreMap) {
         mMap = mapLibreMap
         with(mMap) {

@@ -16,6 +16,12 @@ import io.github.syedtahseen.geohook.utils.PrefKeys.LATITUDE
 import io.github.syedtahseen.geohook.utils.PrefKeys.LONGITUDE
 import io.github.syedtahseen.geohook.utils.PrefKeys.MAP_TYPE
 import io.github.syedtahseen.geohook.utils.PrefKeys.RANDOM_POSITION
+import io.github.syedtahseen.geohook.utils.PrefKeys.ROUTE_END
+import io.github.syedtahseen.geohook.utils.PrefKeys.ROUTE_LOOP
+import io.github.syedtahseen.geohook.utils.PrefKeys.ROUTE_MODE
+import io.github.syedtahseen.geohook.utils.PrefKeys.ROUTE_ROADS
+import io.github.syedtahseen.geohook.utils.PrefKeys.ROUTE_SPEED
+import io.github.syedtahseen.geohook.utils.PrefKeys.ROUTE_START
 import io.github.syedtahseen.geohook.utils.PrefKeys.START
 import io.github.syedtahseen.geohook.utils.PrefKeys.UPDATE_CHECK
 import org.json.JSONObject
@@ -82,6 +88,30 @@ object PrefManager {
         get() = pref.getBoolean(JOYSTICK, false)
         set(value) = pref.edit().putBoolean(JOYSTICK, value).apply()
 
+    var routeStart: String
+        get() = pref.getString(ROUTE_START, "") ?: ""
+        set(value) = pref.edit().putString(ROUTE_START, value).apply()
+
+    var routeEnd: String
+        get() = pref.getString(ROUTE_END, "") ?: ""
+        set(value) = pref.edit().putString(ROUTE_END, value).apply()
+
+    var routeSpeed: String
+        get() = pref.getString(ROUTE_SPEED, TravelMode.CAR.defaultSpeedKmh) ?: TravelMode.CAR.defaultSpeedKmh
+        set(value) = pref.edit().putString(ROUTE_SPEED, value).apply()
+
+    var routeMode: TravelMode
+        get() = TravelMode.fromId(pref.getString(ROUTE_MODE, null))
+        set(value) = pref.edit().putString(ROUTE_MODE, value.id).apply()
+
+    var routeFollowRoads: Boolean
+        get() = pref.getBoolean(ROUTE_ROADS, true)
+        set(value) = pref.edit().putBoolean(ROUTE_ROADS, value).apply()
+
+    var routeLoop: Boolean
+        get() = pref.getBoolean(ROUTE_LOOP, false)
+        set(value) = pref.edit().putBoolean(ROUTE_LOOP, value).apply()
+
     fun exportSettings(): Map<String, Any?> = mapOf(
         DARK_THEME to darkTheme,
         MAP_TYPE to mapType,
@@ -89,6 +119,12 @@ object PrefManager {
         HOOKED_SYSTEM to isSystemHooked,
         RANDOM_POSITION to isRandomPosition,
         UPDATE_CHECK to isUpdateCheckEnabled,
+        ROUTE_START to routeStart,
+        ROUTE_END to routeEnd,
+        ROUTE_SPEED to routeSpeed,
+        ROUTE_MODE to routeMode.id,
+        ROUTE_ROADS to routeFollowRoads,
+        ROUTE_LOOP to routeLoop,
     )
 
     fun importSettings(o: JSONObject) {
@@ -98,6 +134,12 @@ object PrefManager {
         if (o.has(HOOKED_SYSTEM)) isSystemHooked = o.getBoolean(HOOKED_SYSTEM)
         if (o.has(RANDOM_POSITION)) isRandomPosition = o.getBoolean(RANDOM_POSITION)
         if (o.has(UPDATE_CHECK)) isUpdateCheckEnabled = o.getBoolean(UPDATE_CHECK)
+        if (o.has(ROUTE_START)) routeStart = o.getString(ROUTE_START)
+        if (o.has(ROUTE_END)) routeEnd = o.getString(ROUTE_END)
+        if (o.has(ROUTE_SPEED)) routeSpeed = o.getString(ROUTE_SPEED)
+        if (o.has(ROUTE_MODE)) routeMode = TravelMode.fromId(o.getString(ROUTE_MODE))
+        if (o.has(ROUTE_ROADS)) routeFollowRoads = o.getBoolean(ROUTE_ROADS)
+        if (o.has(ROUTE_LOOP)) routeLoop = o.getBoolean(ROUTE_LOOP)
     }
 
     fun update(start: Boolean, la: Double, ln: Double) {

@@ -6,6 +6,7 @@ import android.app.Notification
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.DialogInterface
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -23,6 +24,7 @@ import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.content.res.ColorStateList
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
@@ -37,6 +39,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -63,6 +66,10 @@ import io.github.syedtahseen.geohook.ui.viewmodel.MainViewModel
 import io.github.syedtahseen.geohook.utils.JoystickService
 import io.github.syedtahseen.geohook.utils.NotificationsChannel
 import io.github.syedtahseen.geohook.utils.PrefManager
+import io.github.syedtahseen.geohook.utils.RouteService
+import io.github.syedtahseen.geohook.utils.RouteState
+import io.github.syedtahseen.geohook.utils.RouteStatus
+import io.github.syedtahseen.geohook.utils.TravelMode
 import io.github.syedtahseen.geohook.utils.ext.*
 import io.github.syedtahseen.geohook.update.UpdateChecker
 import kotlinx.coroutines.Dispatchers
@@ -71,6 +78,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.util.Locale
 
 @AndroidEntryPoint
 abstract class BaseMapActivity: AppCompatActivity() {
@@ -92,6 +100,8 @@ abstract class BaseMapActivity: AppCompatActivity() {
     protected abstract fun initializeMap()
 
     protected abstract fun moveMapToNewLocation()
+
+    protected abstract fun followMap(latitude: Double, longitude: Double)
 
     protected abstract fun placeMarker(latitude: Double, longitude: Double)
 
@@ -126,6 +136,7 @@ abstract class BaseMapActivity: AppCompatActivity() {
             binding.topBar.setPadding(0, topInset + extraTop, 0, 0)
             binding.youPanel.setPadding(0, topInset + extraTop, 0, 0)
             binding.settingsPanel.setPadding(0, topInset + extraTop, 0, 0)
+            binding.routePanel.setPadding(0, topInset + extraTop, 0, 0)
             binding.bottomNav.setPadding(0, 0, 0, bottomInset)
             insets.consumeSystemWindowInsets()
         }
@@ -133,6 +144,7 @@ abstract class BaseMapActivity: AppCompatActivity() {
         setupMapTypeChips()
         setupBottomNav(savedTab)
         setupYouPanel()
+        setupRoutePanel()
         setupPressFeedback()
 
         binding.search.searchBox.setOnEditorActionListener { v, actionId, _ ->
@@ -160,6 +172,7 @@ abstract class BaseMapActivity: AppCompatActivity() {
             val longitude = lon
             viewModel.update(true, latitude, longitude)
             placeMarker(latitude, longitude)
+            moveMapToNewLocation()
             binding.startButton.dsHide(enter = DsEnter.POP)
             binding.stopButton.dsShow(enter = DsEnter.POP)
             lifecycleScope.launch {
@@ -169,6 +182,7 @@ abstract class BaseMapActivity: AppCompatActivity() {
             showToast(getString(R.string.location_set))
         }
         binding.stopButton.setOnClickListener {
+            if (RouteService.running) RouteService.stop(this)
             viewModel.update(false, lat, lon)
             clearMarker()
             binding.stopButton.dsHide(enter = DsEnter.POP)
@@ -176,6 +190,173 @@ abstract class BaseMapActivity: AppCompatActivity() {
             cancelNotification()
             showToast(getString(R.string.location_unset))
         }
+    }
+
+    private val modeButtons = mapOf(
+        TravelMode.WALK to R.id.modeWalk,
+        TravelMode.BIKE to R.id.modeBike,
+        TravelMode.CAR to R.id.modeCar,
+    )
+
+    private fun selectedMode(): TravelMode =
+        modeButtons.entries.firstOrNull { it.value == binding.routeMode.checkedButtonId }?.key ?: TravelMode.CAR
+
+    private var pickTarget: EditText? = null
+    private var pickTapped = false
+    private var followRoute = RouteService.running
+
+    private fun setupRoutePanel() {
+        binding.routeStart.setText(PrefManager.routeStart)
+        binding.routeEnd.setText(PrefManager.routeEnd)
+        binding.routeSpeed.setText(PrefManager.routeSpeed)
+        binding.routeRoads.isChecked = PrefManager.routeFollowRoads
+        binding.routeLoop.isChecked = PrefManager.routeLoop
+        binding.routeStart.doAfterTextChanged { PrefManager.routeStart = it.toString() }
+        binding.routeEnd.doAfterTextChanged { PrefManager.routeEnd = it.toString() }
+        binding.routeSpeed.doAfterTextChanged { PrefManager.routeSpeed = it.toString() }
+        binding.routeRoads.setOnCheckedChangeListener { _, checked -> PrefManager.routeFollowRoads = checked }
+        binding.routeLoop.setOnCheckedChangeListener { _, checked -> PrefManager.routeLoop = checked }
+
+        var currentMode = PrefManager.routeMode
+        binding.routeMode.check(modeButtons.getValue(currentMode))
+        binding.routeMode.addOnButtonCheckedListener { _, _, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            val newMode = selectedMode()
+            val typed = binding.routeSpeed.text.toString().trim()
+            if (typed.isEmpty() || typed == currentMode.defaultSpeedKmh) {
+                binding.routeSpeed.setText(newMode.defaultSpeedKmh)
+            }
+            currentMode = newMode
+            PrefManager.routeMode = newMode
+        }
+
+        binding.routeStartPin.setOnClickListener { startPicking(binding.routeStart, R.string.route_pick_start) }
+        binding.routeEndPin.setOnClickListener { startPicking(binding.routeEnd, R.string.route_pick_end) }
+        binding.pickConfirm.setOnClickListener { confirmPicking() }
+        binding.pickCancel.setOnClickListener {
+            endPicking()
+            binding.bottomNav.selectedItemId = R.id.nav_route
+        }
+
+        binding.routeToggle.dsPressable()
+        binding.routeToggle.setOnClickListener { toggleRoute() }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                RouteService.state.collect { renderRoute(it) }
+            }
+        }
+    }
+
+    private fun toggleRoute() {
+        if (RouteService.running) {
+            RouteService.stop(this)
+            showToast(getString(R.string.route_stopped))
+            return
+        }
+        val start = parseCoordinates(binding.routeStart.text.toString().trim())
+        val end = parseCoordinates(binding.routeEnd.text.toString().trim())
+        val speed = binding.routeSpeed.text.toString().trim().toDoubleOrNull()
+        if (start == null || end == null || speed == null || speed <= 0.0) {
+            showToast(getString(R.string.route_invalid))
+            return
+        }
+        RouteService.start(
+            this, start, end, speed,
+            binding.routeRoads.isChecked, binding.routeLoop.isChecked, selectedMode()
+        )
+        lat = start.first
+        lon = start.second
+        followRoute = true
+        placeMarker(lat, lon)
+        moveMapToNewLocation()
+        binding.startButton.visibility = View.GONE
+        binding.stopButton.visibility = View.VISIBLE
+        showToast(getString(R.string.route_started))
+    }
+
+    private fun startPicking(target: EditText, message: Int) {
+        pickTarget = target
+        pickTapped = false
+        binding.pickText.setText(message)
+        binding.pickBar.dsShow()
+        binding.bottomNav.selectedItemId = R.id.nav_explore
+        binding.pickBar.bringToFront()
+    }
+
+    private fun confirmPicking() {
+        val target = pickTarget ?: return
+        if (!pickTapped || isMarkerHidden()) {
+            showToast(getString(R.string.route_pick_tap))
+            return
+        }
+        target.setText(formatCoordinates(lat, lon))
+        endPicking()
+        binding.bottomNav.selectedItemId = R.id.nav_route
+    }
+
+    private fun endPicking() {
+        pickTarget = null
+        pickTapped = false
+        binding.pickBar.dsHide()
+    }
+
+    private fun followRoutePosition(state: RouteState) {
+        if (!followRoute) return
+        if (state.status != RouteStatus.MOVING && state.status != RouteStatus.FINISHED) return
+        lat = state.lat
+        lon = state.lon
+        placeMarker(lat, lon)
+        followMap(lat, lon)
+    }
+
+    private fun renderRoute(state: RouteState) {
+        followRoutePosition(state)
+        val none = getString(R.string.route_none)
+        val idle = state.status == RouteStatus.IDLE || state.status == RouteStatus.LOADING
+        val active = state.status == RouteStatus.MOVING || state.status == RouteStatus.LOADING
+
+        val background = ContextCompat.getColor(this, if (active) R.color.ds_danger else R.color.ds_primary)
+        val foreground = ContextCompat.getColor(this, if (active) R.color.ds_on_danger else R.color.ds_on_primary)
+        binding.routeToggle.apply {
+            setText(if (active) R.string.route_stop_travel else R.string.route_begin)
+            setIconResource(if (active) R.drawable.ic_stop else R.drawable.ic_play)
+            backgroundTintList = ColorStateList.valueOf(background)
+            setTextColor(foreground)
+            iconTint = ColorStateList.valueOf(foreground)
+        }
+
+        binding.routeStatus.setText(
+            when (state.status) {
+                RouteStatus.IDLE -> R.string.route_status_idle
+                RouteStatus.LOADING -> R.string.route_status_loading
+                RouteStatus.MOVING ->
+                    if (state.forward) R.string.route_status_moving else R.string.route_status_moving_back
+                RouteStatus.FINISHED -> R.string.route_status_finished
+            }
+        )
+        binding.routeProgress.isIndeterminate = state.status == RouteStatus.LOADING
+        if (state.status != RouteStatus.LOADING) {
+            val fraction = if (state.totalMeters > 0) state.travelledMeters / state.totalMeters else 0.0
+            val shown = if (state.forward) fraction else 1.0 - fraction
+            binding.routeProgress.setProgressCompat((shown.coerceIn(0.0, 1.0) * 1000).toInt(), true)
+        }
+
+        val details = listOf(
+            binding.routeDistance, binding.routeRemaining, binding.routeEta,
+            binding.routeSpeedNow, binding.routePosition, binding.routePathType
+        )
+        if (idle || state.totalMeters <= 0.0) {
+            details.forEach { it.text = none }
+            return
+        }
+        val remaining = if (state.forward) state.totalMeters - state.travelledMeters else state.travelledMeters
+        binding.routeDistance.text = "${formatDistance(state.travelledMeters)} / ${formatDistance(state.totalMeters)}"
+        binding.routeRemaining.text = formatDistance(remaining)
+        binding.routeEta.text =
+            if (state.status == RouteStatus.MOVING) formatDuration(remaining / (state.targetKmh / 3.6)) else none
+        binding.routeSpeedNow.text = String.format(Locale.US, "%.1f km/h", state.speedKmh)
+        binding.routePosition.text = formatCoordinates(state.lat, state.lon)
+        binding.routePathType.setText(if (state.straightLine) R.string.route_mode_straight else R.string.route_mode_roads)
     }
 
     private fun search(input: String) {
@@ -314,6 +495,8 @@ abstract class BaseMapActivity: AppCompatActivity() {
     }
 
     protected fun selectPosition(latitude: Double, longitude: Double) {
+        followRoute = false
+        pickTapped = true
         lat = latitude
         lon = longitude
         placeMarker(latitude, longitude)
@@ -382,13 +565,15 @@ abstract class BaseMapActivity: AppCompatActivity() {
 
     private fun showTab(tabId: Int) {
         updateSystemBarIcons(tabId)
+        if (tabId != R.id.nav_explore && pickTarget != null) endPicking()
         val animate = tabsReady
         tabsReady = true
 
-        val panels = listOf(binding.youPanel, binding.settingsPanel)
+        val panels = listOf(binding.youPanel, binding.settingsPanel, binding.routePanel)
         val target = when (tabId) {
             R.id.nav_you -> binding.youPanel
             R.id.nav_settings -> binding.settingsPanel
+            R.id.nav_route -> binding.routePanel
             else -> null
         }
         if (target != null) {
@@ -406,14 +591,14 @@ abstract class BaseMapActivity: AppCompatActivity() {
     private fun setupBottomNav(savedTab: Int) {
         binding.bottomNav.setOnItemSelectedListener { item ->
             when (item.itemId) {
-                R.id.nav_explore, R.id.nav_you, R.id.nav_settings -> {
+                R.id.nav_explore, R.id.nav_route, R.id.nav_you, R.id.nav_settings -> {
                     showTab(item.itemId)
                     true
                 }
                 else -> false
             }
         }
-        binding.bottomNav.selectedItemId = if (savedTab == R.id.nav_you || savedTab == R.id.nav_settings) savedTab else R.id.nav_explore
+        binding.bottomNav.selectedItemId = if (savedTab == R.id.nav_you || savedTab == R.id.nav_settings || savedTab == R.id.nav_route) savedTab else R.id.nav_explore
     }
 
     companion object {

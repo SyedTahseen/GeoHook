@@ -15,6 +15,13 @@ object PrefKeys {
     const val UPDATE_CHECK = "update_disabled"
     const val JOYSTICK = "joystick_enabled"
 
+    const val ROUTE_START = "route_start"
+    const val ROUTE_END = "route_end"
+    const val ROUTE_SPEED = "route_speed"
+    const val ROUTE_MODE = "route_mode"
+    const val ROUTE_ROADS = "route_roads"
+    const val ROUTE_LOOP = "route_loop"
+
     const val REMOTE_GROUP = "settings"
 
     const val DEFAULT_LAT = 40.7128f

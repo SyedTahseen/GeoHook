@@ -10,6 +10,18 @@ import java.util.Locale
 fun formatCoordinates(latitude: Double, longitude: Double): String =
     String.format(Locale.US, "%.6f, %.6f", latitude, longitude)
 
+fun formatDistance(meters: Double): String =
+    if (meters >= 1000) String.format(Locale.US, "%.2f km", meters / 1000.0)
+    else String.format(Locale.US, "%d m", meters.toInt())
+
+fun formatDuration(seconds: Double): String {
+    val total = seconds.toLong().coerceAtLeast(0)
+    val h = total / 3600
+    val m = (total % 3600) / 60
+    return if (h > 0) String.format(Locale.US, "%dh %02dm", h, m)
+    else String.format(Locale.US, "%dm %02ds", m, total % 60)
+}
+
 @Suppress("DEPRECATION")
 suspend fun Context.getAddress(latitude: Double, longitude: Double): String = withContext(Dispatchers.IO) {
     try {

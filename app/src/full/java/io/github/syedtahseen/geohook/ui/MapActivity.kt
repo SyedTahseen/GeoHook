@@ -55,6 +55,11 @@ class MapActivity : BaseMapActivity(), OnMapReadyCallback, GoogleMap.OnMapClickL
         placeMarker(lat, lon)
     }
 
+    override fun followMap(latitude: Double, longitude: Double) {
+        if (!::mMap.isInitialized) return
+        mMap.animateCamera(CameraUpdateFactory.newLatLng(LatLng(latitude, longitude)))
+    }
+
     override fun onMapReady(googleMap: GoogleMap) {
         mMap = googleMap
         with(mMap) {
