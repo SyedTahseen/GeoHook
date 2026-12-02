@@ -1,14 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  DESIGN SYSTEM · THEME
+  Maps the tokens onto Material 3's colour roles, type roles and shape scale so that every
+  Material component (switch, dialog, nav bar, progress, buttons, …) inherits the same look
+  automatically. Keep this file declarative: values come from colors / dimens / type / shapes.
+-->
 <resources>
-    <style name="Theme.GPSSetter" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="Theme.GeoHook" parent="Theme.Material3.DayNight.NoActionBar">
 
-        <item name="colorPrimary">@color/primary</item>
+        <!-- Colour roles -->
+        <item name="colorPrimary">@color/ds_accent</item>
+        <item name="colorOnPrimary">@color/ds_on_accent</item>
+        <item name="colorPrimaryContainer">@color/ds_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/ds_on_primary_container</item>
+        <item name="colorSecondaryContainer">@color/ds_primary_container</item>
+        <item name="colorOnSecondaryContainer">@color/ds_on_primary_container</item>
+        <item name="colorError">@color/ds_danger</item>
+        <item name="colorOnError">@color/ds_on_danger</item>
+        <item name="android:colorBackground">@color/ds_surface</item>
+        <item name="colorSurface">@color/ds_surface</item>
+        <item name="colorOnSurface">@color/ds_text_primary</item>
+        <item name="colorOnSurfaceVariant">@color/ds_text_secondary</item>
+        <item name="colorSurfaceVariant">@color/ds_surface_variant</item>
+        <item name="colorSurfaceContainerLowest">@color/ds_surface</item>
+        <item name="colorSurfaceContainerLow">@color/ds_surface</item>
+        <item name="colorSurfaceContainer">@color/ds_surface_nav</item>
+        <item name="colorSurfaceContainerHigh">@color/ds_surface_raised</item>
+        <item name="colorSurfaceContainerHighest">@color/ds_surface_variant</item>
+        <item name="colorOutline">@color/ds_outline_strong</item>
+        <item name="colorOutlineVariant">@color/ds_outline</item>
+        <item name="colorControlHighlight">@color/ds_ripple</item>
+        <item name="android:textColorPrimary">@color/ds_text_primary</item>
+        <item name="android:textColorSecondary">@color/ds_text_secondary</item>
+        <item name="android:textColorHint">@color/ds_text_secondary</item>
+        <item name="elevationOverlayEnabled">false</item>
 
+        <!-- Type roles -->
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="textAppearanceHeadlineSmall">@style/TextAppearance.DS.Headline</item>
+        <item name="textAppearanceTitleLarge">@style/TextAppearance.DS.Title</item>
+        <item name="textAppearanceTitleMedium">@style/TextAppearance.DS.BodyStrong</item>
+        <item name="textAppearanceTitleSmall">@style/TextAppearance.DS.Label</item>
+        <item name="textAppearanceBodyLarge">@style/TextAppearance.DS.Body</item>
+        <item name="textAppearanceBodyMedium">@style/TextAppearance.DS.BodySmall</item>
+        <item name="textAppearanceBodySmall">@style/TextAppearance.DS.Caption</item>
+        <item name="textAppearanceLabelLarge">@style/TextAppearance.DS.Label</item>
+        <item name="textAppearanceLabelMedium">@style/TextAppearance.DS.Caption</item>
+        <item name="textAppearanceLabelSmall">@style/TextAppearance.DS.Caption</item>
+
+        <!-- Shape scale -->
+        <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.DS.Small</item>
+        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.DS.Medium</item>
+        <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.DS.Large</item>
+
+        <!-- System bars -->
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">@bool/lightStatusNav</item>
         <item name="android:windowLightNavigationBar">@bool/lightStatusNav</item>
         <item name="android:overScrollMode">@integer/overscroll_enabled</item>
-        <item name="actionOverflowMenuStyle">@style/GPSSetterOverflowMenu</item>
+
+        <!-- Component themes -->
+        <item name="preferenceTheme">@style/Theme.DS.Preference</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.DS.AlertDialog</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.DS.AlertDialog</item>
+        <item name="snackbarStyle">@style/Widget.DS.Snackbar</item>
+        <item name="snackbarTextViewStyle">@style/Widget.DS.Snackbar.Text</item>
+        <item name="actionOverflowMenuStyle">@style/Widget.DS.PopupMenu.Overflow</item>
+        <item name="popupMenuStyle">@style/Widget.DS.PopupMenu</item>
+        <item name="textAppearanceLargePopupMenu">@style/TextAppearance.DS.Body</item>
+        <item name="textAppearanceSmallPopupMenu">@style/TextAppearance.DS.Body</item>
+        <item name="listPreferredItemHeightSmall">@dimen/ds_size_touch</item>
+        <item name="listPreferredItemPaddingLeft">@dimen/ds_space_16</item>
+        <item name="listPreferredItemPaddingRight">@dimen/ds_space_16</item>
+        <item name="listPreferredItemPaddingStart">@dimen/ds_space_16</item>
+        <item name="listPreferredItemPaddingEnd">@dimen/ds_space_16</item>
 
     </style>
 </resources>

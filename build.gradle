@@ -1,17 +1,18 @@
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
 buildscript {
     dependencies {
-        classpath 'com.google.dagger:hilt-android-gradle-plugin:2.55'
+        // AGP 9 has built-in Kotlin (org.jetbrains.kotlin.android is no longer applied).
+        // Its default KGP is older, so pin the newer one here.
+        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21'
+        // Hilt 2.59+ requires AGP 9+
+        classpath 'com.google.dagger:hilt-android-gradle-plugin:2.60'
     }
 }
 plugins {
-    id 'com.android.application' version '8.7.2' apply false
-    id 'com.android.library' version '8.7.2' apply false
-    id 'org.jetbrains.kotlin.android' version '2.1.10' apply false
-    id 'com.google.devtools.ksp' version '2.1.10-1.0.29' apply false
-    id 'com.google.android.libraries.mapsplatform.secrets-gradle-plugin' version '2.0.1' apply false
+    id 'com.android.application' version '9.5.1' apply false
+    id 'com.google.devtools.ksp' version '2.3.12' apply false
 }
 
-task clean(type: Delete) {
-    delete rootProject.buildDir
+tasks.register('clean', Delete) {
+    delete rootProject.layout.buildDirectory
 }

@@ -1,11 +1,15 @@
 <resources>
 
     <!-- Home -->
-    <string name="app_name">GPS Setter</string>
+    <string name="app_name">GeoHook</string>
     <string name="xposed_desc">A GPS setter based on the Xposed framework.</string>
-    <string name="search">Search</string>
-    <string name="address">United States</string>
-    <string name="favorites">Favorites</string>
+    <string name="search_here">Search here</string>
+    <string name="map_type_default">Default</string>
+    <string name="map_type_satellite">Satellite</string>
+    <string name="map_type_terrain">Terrain</string>
+    <string name="map_type_hybrid">Hybrid</string>
+    <string name="nav_explore">Explore</string>
+    <string name="nav_you">You</string>
     <string name="address_not_found">Address not found</string>
     <string name="cant_save">Can\'t save</string>
     <string name="location_set">Location set</string>
@@ -13,8 +17,9 @@
     <string name="des">Show notification when location is set</string>
     <string name="location_unset">Location unset</string>
     <string name="no_internet">No Internet</string>
+    <string name="turn_on_location">Turn on location</string>
     <string name="getlocation_desc">Get current location</string>
-    <string name="addfavorite_desc">Add favorite</string>
+    <string name="addfavorite_desc">Save</string>
 
     <!-- Errors -->
     <string name="error_xposed_module_missing">Xposed module is not enabled</string>
@@ -22,7 +27,7 @@
 
     <!-- About -->
     <string name="about">About</string>
-    <string name="about_info">Brought to you by \n@jqssun (2024-2025) \n@Android1500 (2022-2023) \n\nA GPS setter based on the Xposed framework.</string>
+    <string name="about_info">Brought to you by \n@SyedTahseen (2026-2027) \n@jqssun (2024-2025) \n@Android1500 (2022-2023) \n\nA GPS setter based on the Xposed framework.</string>
 
     <!-- Update -->
     <string name="download_manager_description">Downloading update</string>
@@ -32,8 +37,7 @@
 
 
     <!-- Dialog -->
-    <string name="add_fav_dialog_title">Add favorite</string>
-    <string name="dialog_button_add">Add</string>
+    <string name="add_fav_dialog_title">Save</string>
     <string name="location_not_select">Location not selected</string>
     <string name="save">Save</string>
 
@@ -43,19 +47,50 @@
     <string name="settings_of_accuracy">Accuracy</string>
     <string name="preference_category_general">General</string>
     <string name="enter_valid_input">Enter a valid number</string>
-    <string name="delete_favorite_item">Delete favorite</string>
-    <string name="title_activity_settings">Settings</string>
+    <string name="delete_favorite_item">Delete saved place</string>
     <string name="check_update">Check for updates</string>
     <string name="check_update_summary">Automatically check the latest version from GitHub</string>
     <string name="enable_joystick">Use joystick</string>
     <string name="enable_joystick_summary">Control your location with a joystick (experimental)</string>
+    <string name="joystick_enabled">Joystick enabled</string>
+    <string name="joystick_disabled">Joystick disabled</string>
     <string name="advanced_hook">Hook system location</string>
     <string name="advanced_summary">Hook system for better location setting (reboot required)</string>
     <string name="random_position">Random location</string>
     <string name="random_position_summary">Use a random location around the set location</string>
-    <string name="drawer_open">Open</string>
-    <string name="drawer_close">Close</string>
     <string name="app_update_failed">Update failed</string>
     <string name="dark_theme">Dark theme</string>
 
+    <plurals name="places_count">
+        <item quantity="one">%d place</item>
+        <item quantity="other">%d places</item>
+    </plurals>
+    <string name="sort_by">Sort by</string>
+    <string name="sort_newest">Newest first</string>
+    <string name="sort_oldest">Oldest first</string>
+    <string name="sort_name">Name (A–Z)</string>
+    <string name="more_options">More options</string>
+    <string name="go_to_location">Go to location</string>
+    <string name="rename_favorite">Rename</string>
+    <string name="rename_dialog_title">Rename place</string>
+    <string name="dialog_button_save">Save</string>
+    <string name="dialog_button_cancel">Cancel</string>
+    <string name="place_name_hint">Place name</string>
+    <string name="coordinates">Coordinates</string>
+    <string name="copy">Copy</string>
+    <string name="coordinates_copied">Coordinates copied</string>
+    <string name="no_favorites">No saved places yet</string>
+    <string name="no_favorites_hint">Tap the save button on the map to keep a place here.</string>
+
+    <string name="backup_category">Backup</string>
+    <string name="backup_export">Back up</string>
+    <string name="backup_export_summary">Save all settings and places to a file</string>
+    <string name="backup_restore">Restore</string>
+    <string name="backup_restore_summary">Load settings and places from a backup file</string>
+    <string name="backup_restore_title">Restore backup?</string>
+    <string name="backup_restore_message">This replaces your current settings and all saved places with the contents of the file.</string>
+    <string name="backup_saved">Backup saved</string>
+    <string name="backup_restored">Restored %1$d places and settings</string>
+    <string name="backup_failed">Backup failed</string>
+    <string name="restore_failed">Could not restore: %1$s</string>
 </resources>

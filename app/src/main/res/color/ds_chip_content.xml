@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Text + icon colour of a map-type chip -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_selected="true" android:color="@color/ds_on_primary_container" />
+    <item android:color="@color/ds_text_primary" />
+</selector>

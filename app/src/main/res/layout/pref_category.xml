@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings section header -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/title"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingStart="@dimen/ds_screen_edge"
+    android:paddingTop="@dimen/ds_space_24"
+    android:paddingEnd="@dimen/ds_screen_edge"
+    android:paddingBottom="@dimen/ds_space_8"
+    android:textAppearance="@style/TextAppearance.DS.Label"
+    android:textColor="@color/ds_accent" />

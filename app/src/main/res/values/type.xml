@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  DESIGN SYSTEM · TYPOGRAPHY
+  Two weights (regular / medium) of the system sans, five sizes. Every TextView picks ONE of
+  the role styles below via android:textAppearance – never raw textSize / textStyle / textColor.
+  To change the product's typeface, change the two base styles.
+
+    Headline     24 medium   screen titles
+    Title        20 medium   dialog titles, app name
+    Body         16 regular  row titles, inputs, dialog text, menu items
+    BodyStrong   16 medium   emphasised row titles
+    BodySmall    14 regular  summaries, subtitles (secondary colour)
+    Label        14 medium   chips, buttons, section headers
+    Caption      12 medium   hints, nav labels (secondary colour)
+-->
+<resources>
+
+    <!-- Base typefaces -->
+    <style name="TextAppearance.DS.Regular" parent="">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+    </style>
+
+    <style name="TextAppearance.DS.Medium" parent="">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+    </style>
+
+    <!-- Roles -->
+    <style name="TextAppearance.DS.Headline" parent="TextAppearance.DS.Medium">
+        <item name="android:textSize">@dimen/ds_text_headline</item>
+    </style>
+
+    <style name="TextAppearance.DS.Title" parent="TextAppearance.DS.Medium">
+        <item name="android:textSize">@dimen/ds_text_title</item>
+    </style>
+
+    <style name="TextAppearance.DS.Body" parent="TextAppearance.DS.Regular">
+        <item name="android:textSize">@dimen/ds_text_body</item>
+    </style>
+
+    <style name="TextAppearance.DS.BodyStrong" parent="TextAppearance.DS.Medium">
+        <item name="android:textSize">@dimen/ds_text_body</item>
+    </style>
+
+    <style name="TextAppearance.DS.BodySmall" parent="TextAppearance.DS.Regular">
+        <item name="android:textSize">@dimen/ds_text_label</item>
+        <item name="android:textColor">?android:attr/textColorSecondary</item>
+    </style>
+
+    <style name="TextAppearance.DS.Label" parent="TextAppearance.DS.Medium">
+        <item name="android:textSize">@dimen/ds_text_label</item>
+    </style>
+
+    <style name="TextAppearance.DS.Caption" parent="TextAppearance.DS.Medium">
+        <item name="android:textSize">@dimen/ds_text_caption</item>
+        <item name="android:textColor">?android:attr/textColorSecondary</item>
+    </style>
+
+</resources>

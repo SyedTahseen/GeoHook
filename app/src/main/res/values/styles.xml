@@ -1,9 +1,364 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  DESIGN SYSTEM · COMPONENT STYLES
+  Every reusable piece of UI is defined once here and applied through the style attribute (Widget.DS.*).
+  Layouts only add what is unique to that screen (id, text, position).
+
+  Sections: Surfaces · Lists · Empty states · Inputs · Buttons · Chips · Navigation · Preferences · Dialogs · Menus · Snackbar
+-->
 <resources>
 
-    <style name="GPSSetterOverflowMenu" parent="@style/Widget.MaterialComponents.PopupMenu.Overflow">
-        <item name="android:popupBackground">@drawable/background_menu</item>
+    <!-- ===================== Surfaces ===================== -->
+
+    <!-- Full-screen tab panel (Saved / Settings) -->
+    <style name="Widget.DS.Panel" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:background">@color/ds_surface</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:paddingTop">@dimen/ds_inset_top_fallback</item>
+        <item name="android:visibility">gone</item>
     </style>
 
+    <!-- Title row at the top of a panel -->
+    <style name="Widget.DS.PanelHeader" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:minHeight">@dimen/ds_size_control</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:paddingStart">@dimen/ds_screen_edge</item>
+        <item name="android:paddingEnd">@dimen/ds_screen_edge</item>
+        <item name="android:paddingTop">@dimen/ds_space_8</item>
+        <item name="android:paddingBottom">@dimen/ds_space_8</item>
+    </style>
+
+    <style name="Widget.DS.PanelTitle" parent="">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:textAppearance">@style/TextAppearance.DS.Headline</item>
+    </style>
+
+    <!-- Hairline divider -->
+    <style name="Widget.DS.Divider" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">@dimen/ds_stroke_hairline</item>
+        <item name="android:background">@color/ds_outline</item>
+    </style>
+
+    <!-- ===================== Lists ===================== -->
+
+    <!-- Two-line row: [icon circle] title / subtitle [widget] -->
+    <style name="Widget.DS.ListRow" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">?android:attr/selectableItemBackground</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:minHeight">@dimen/ds_size_row</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:paddingStart">@dimen/ds_screen_edge</item>
+        <item name="android:paddingEnd">@dimen/ds_screen_edge</item>
+        <item name="android:paddingTop">@dimen/ds_space_12</item>
+        <item name="android:paddingBottom">@dimen/ds_space_12</item>
+    </style>
+
+    <style name="Widget.DS.IconCircle" parent="">
+        <item name="android:layout_width">@dimen/ds_size_icon_circle</item>
+        <item name="android:layout_height">@dimen/ds_size_icon_circle</item>
+        <item name="android:layout_marginEnd">@dimen/ds_space_16</item>
+        <item name="android:background">@drawable/bg_icon_circle</item>
+    </style>
+
+    <style name="Widget.DS.IconGlyph" parent="">
+        <item name="android:layout_width">@dimen/ds_size_icon_small</item>
+        <item name="android:layout_height">@dimen/ds_size_icon_small</item>
+        <item name="android:layout_gravity">center</item>
+        <item name="android:tint">@color/ds_text_primary</item>
+    </style>
+
+    <style name="Widget.DS.RowTitle" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textAppearance">@style/TextAppearance.DS.Body</item>
+    </style>
+
+    <style name="Widget.DS.RowSubtitle" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textAppearance">@style/TextAppearance.DS.BodySmall</item>
+    </style>
+
+    <!-- ===================== Empty states ===================== -->
+
+    <!-- Centered stack: [tonal icon circle] title / hint. Shown when a list has nothing to show. -->
+    <style name="Widget.DS.EmptyState" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_gravity">center</item>
+        <item name="android:gravity">center_horizontal</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:paddingStart">@dimen/ds_space_32</item>
+        <item name="android:paddingEnd">@dimen/ds_space_32</item>
+    </style>
+
+    <style name="Widget.DS.EmptyIcon" parent="Widget.DS.IconCircle">
+        <item name="android:layout_width">@dimen/ds_size_empty_icon</item>
+        <item name="android:layout_height">@dimen/ds_size_empty_icon</item>
+        <item name="android:layout_marginEnd">0dp</item>
+        <item name="android:layout_marginBottom">@dimen/ds_space_16</item>
+        <item name="android:background">@drawable/bg_icon_circle_static</item>
+    </style>
+
+    <style name="Widget.DS.EmptyTitle" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textAppearance">@style/TextAppearance.DS.BodyStrong</item>
+    </style>
+
+    <style name="Widget.DS.EmptyHint" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">@dimen/ds_space_4</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textAppearance">@style/TextAppearance.DS.BodySmall</item>
+    </style>
+
+    <!-- ===================== Inputs ===================== -->
+
+    <style name="Widget.DS.Input" parent="Widget.AppCompat.EditText">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/bg_input</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:importantForAutofill">no</item>
+        <item name="android:minHeight">@dimen/ds_size_control</item>
+        <item name="android:paddingStart">@dimen/ds_space_16</item>
+        <item name="android:paddingEnd">@dimen/ds_space_16</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:textAppearance">@style/TextAppearance.DS.Body</item>
+        <item name="android:textColorHint">@color/ds_text_secondary</item>
+    </style>
+
+    <!-- ===================== Buttons ===================== -->
+
+    <!-- Square-ish map button that floats over the map -->
+    <style name="Widget.DS.Fab" parent="Widget.Material3.Button.UnelevatedButton">
+        <item name="android:layout_width">@dimen/ds_size_control</item>
+        <item name="android:layout_height">@dimen/ds_size_control</item>
+        <item name="android:insetLeft">0dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetRight">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:padding">0dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:elevation">@dimen/ds_elevation_float</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="cornerRadius">@dimen/ds_radius_medium</item>
+        <item name="backgroundTint">@color/ds_surface_raised</item>
+        <item name="iconGravity">textStart</item>
+        <item name="iconPadding">0dp</item>
+        <item name="iconSize">@dimen/ds_size_icon_fab</item>
+        <item name="iconTint">@color/ds_text_primary</item>
+        <item name="rippleColor">@color/ds_ripple</item>
+    </style>
+
+    <!-- Filled primary action: set location -->
+    <style name="Widget.DS.Fab.Primary">
+        <item name="backgroundTint">@color/ds_primary</item>
+        <item name="iconTint">@color/ds_on_primary</item>
+    </style>
+
+    <!-- Destructive primary action: stop (unset) location -->
+    <style name="Widget.DS.Fab.Danger">
+        <item name="backgroundTint">@color/ds_danger</item>
+        <item name="iconTint">@color/ds_on_danger</item>
+    </style>
+
+    <style name="Widget.DS.Button.Tonal" parent="Widget.Material3.Button.TonalButton">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">@dimen/ds_size_compact</item>
+        <item name="backgroundTint">@color/ds_surface_variant</item>
+        <item name="android:textColor">@color/ds_text_primary</item>
+        <item name="iconTint">@color/ds_text_primary</item>
+        <item name="rippleColor">@color/ds_ripple</item>
+    </style>
+
+    <style name="Widget.DS.Button.TextDialog" parent="Widget.Material3.Button.TextButton.Dialog">
+        <item name="android:textColor">@color/ds_accent</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:minHeight">@dimen/ds_size_compact</item>
+        <item name="android:minWidth">@dimen/ds_size_button_min_width</item>
+        <item name="rippleColor">@color/ds_ripple</item>
+    </style>
+
+    <!-- 48dp icon-only tap target (e.g. copy, more) -->
+    <style name="Widget.DS.IconButton" parent="">
+        <item name="android:layout_width">@dimen/ds_size_touch</item>
+        <item name="android:layout_height">@dimen/ds_size_touch</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:scaleType">center</item>
+        <item name="android:tint">@color/ds_text_primary</item>
+    </style>
+
+    <!-- ===================== Chips ===================== -->
+
+    <style name="Widget.DS.Chip" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">@dimen/ds_size_compact</item>
+        <item name="android:layout_marginEnd">@dimen/ds_space_8</item>
+        <item name="android:background">@drawable/bg_chip</item>
+        <item name="android:clickable">true</item>
+        <item name="android:drawablePadding">@dimen/ds_space_8</item>
+        <item name="android:drawableTint">@color/ds_chip_content</item>
+        <item name="android:elevation">@dimen/ds_elevation_float</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:paddingStart">@dimen/ds_space_12</item>
+        <item name="android:paddingEnd">@dimen/ds_space_16</item>
+        <item name="android:textAppearance">@style/TextAppearance.DS.Label</item>
+        <item name="android:textColor">@color/ds_chip_content</item>
+    </style>
+
+    <!-- ===================== Navigation ===================== -->
+
+    <style name="Widget.DS.BottomNav" parent="Widget.Material3.BottomNavigationView">
+        <item name="android:background">@color/ds_surface_nav</item>
+        <item name="android:elevation">@dimen/ds_elevation_float</item>
+        <item name="backgroundTint">@color/ds_surface_nav</item>
+        <item name="itemIconTint">@color/ds_nav_icon</item>
+        <item name="itemTextColor">@color/ds_nav_label</item>
+        <item name="itemTextAppearanceActive">@style/TextAppearance.DS.Caption</item>
+        <item name="itemTextAppearanceInactive">@style/TextAppearance.DS.Caption</item>
+        <item name="itemActiveIndicatorStyle">@style/Widget.DS.BottomNav.Indicator</item>
+        <item name="labelVisibilityMode">labeled</item>
+        <item name="paddingBottomSystemWindowInsets">false</item>
+    </style>
+
+    <style name="Widget.DS.BottomNav.Indicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">@color/ds_primary_container</item>
+    </style>
+
+    <!-- ===================== Preferences (Settings) ===================== -->
+
+    <style name="Theme.DS.Preference" parent="@style/PreferenceThemeOverlay">
+        <item name="preferenceCategoryStyle">@style/Widget.DS.Pref.Category</item>
+        <item name="preferenceStyle">@style/Widget.DS.Pref</item>
+        <item name="dropdownPreferenceStyle">@style/Widget.DS.Pref.DropDown</item>
+        <item name="dialogPreferenceStyle">@style/Widget.DS.Pref.Dialog</item>
+        <item name="switchPreferenceCompatStyle">@style/Widget.DS.Pref.Switch</item>
+        <item name="editTextPreferenceStyle">@style/Widget.DS.Pref.EditText</item>
+    </style>
+
+    <style name="Widget.DS.Pref.Category" parent="@style/Preference.Category">
+        <item name="android:layout">@layout/pref_category</item>
+        <item name="iconSpaceReserved">false</item>
+    </style>
+
+    <style name="Widget.DS.Pref" parent="@style/Preference">
+        <item name="android:layout">@layout/pref_item</item>
+        <item name="iconSpaceReserved">false</item>
+        <item name="allowDividerAbove">false</item>
+        <item name="allowDividerBelow">false</item>
+    </style>
+
+    <style name="Widget.DS.Pref.Dialog" parent="@style/Preference.DialogPreference">
+        <item name="android:layout">@layout/pref_item</item>
+        <item name="iconSpaceReserved">false</item>
+    </style>
+
+    <style name="Widget.DS.Pref.DropDown" parent="@style/Preference.DropDown">
+        <item name="android:layout">@layout/pref_item</item>
+        <item name="iconSpaceReserved">false</item>
+    </style>
+
+    <style name="Widget.DS.Pref.Switch" parent="@style/Preference.SwitchPreferenceCompat">
+        <item name="android:layout">@layout/pref_item</item>
+        <item name="iconSpaceReserved">false</item>
+    </style>
+
+    <style name="Widget.DS.Pref.EditText" parent="@style/Preference.DialogPreference.EditTextPreference">
+        <item name="android:layout">@layout/pref_item</item>
+        <item name="iconSpaceReserved">false</item>
+    </style>
+
+    <!-- ===================== Dialogs ===================== -->
+
+    <style name="ThemeOverlay.DS.AlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorSurface">@color/ds_surface_raised</item>
+        <item name="colorSurfaceContainerHigh">@color/ds_surface_raised</item>
+        <item name="colorOnSurface">@color/ds_text_primary</item>
+        <item name="colorOnSurfaceVariant">@color/ds_text_secondary</item>
+        <item name="colorPrimary">@color/ds_accent</item>
+        <item name="android:windowAnimationStyle">@style/Animation.DS.Dialog</item>
+        <item name="android:backgroundDimAmount">@dimen/ds_alpha_scrim</item>
+        <item name="elevationOverlayEnabled">false</item>
+        <item name="alertDialogStyle">@style/Widget.DS.Dialog</item>
+        <item name="editTextStyle">@style/Widget.DS.Input</item>
+        <item name="materialAlertDialogTitleTextStyle">@style/Widget.DS.Dialog.Title</item>
+        <item name="materialAlertDialogBodyTextStyle">@style/Widget.DS.Dialog.Body</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Widget.DS.Button.TextDialog</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Widget.DS.Button.TextDialog</item>
+        <item name="buttonBarNeutralButtonStyle">@style/Widget.DS.Button.TextDialog</item>
+    </style>
+
+    <style name="Animation.DS.Dialog" parent="@android:style/Animation.Dialog">
+        <item name="android:windowEnterAnimation">@anim/dialog_enter</item>
+        <item name="android:windowExitAnimation">@anim/dialog_exit</item>
+    </style>
+
+    <style name="Widget.DS.Dialog" parent="MaterialAlertDialog.Material3">
+        <item name="shapeAppearance">@style/ShapeAppearance.DS.Medium</item>
+        <item name="backgroundTint">@color/ds_surface_raised</item>
+    </style>
+
+    <style name="Widget.DS.Dialog.Title" parent="MaterialAlertDialog.Material3.Title.Text">
+        <item name="android:textAppearance">@style/TextAppearance.DS.Title</item>
+        <item name="android:textColor">@color/ds_text_primary</item>
+    </style>
+
+    <style name="Widget.DS.Dialog.Body" parent="MaterialAlertDialog.Material3.Body.Text">
+        <item name="android:textAppearance">@style/TextAppearance.DS.Body</item>
+        <item name="android:textColor">@color/ds_text_secondary</item>
+        <item name="android:lineSpacingMultiplier">1.2</item>
+    </style>
+
+    <!-- ===================== Menus ===================== -->
+
+    <style name="Widget.DS.PopupMenu" parent="Widget.Material3.PopupMenu">
+        <item name="android:popupBackground">@drawable/bg_menu</item>
+        <item name="android:popupElevation">@dimen/ds_elevation_overlay</item>
+        <item name="android:dropDownWidth">wrap_content</item>
+        <item name="android:minWidth">@dimen/ds_size_menu_min_width</item>
+    </style>
+
+    <style name="Widget.DS.PopupMenu.Overflow" parent="@style/Widget.MaterialComponents.PopupMenu.Overflow">
+        <item name="android:popupBackground">@drawable/bg_menu</item>
+    </style>
+
+    <!-- ===================== Snackbar ===================== -->
+
+    <!-- Transient feedback ("Location set", "Backup saved"…). Replaces system toasts so every message is themed. -->
+    <style name="Widget.DS.Snackbar" parent="Widget.Material3.Snackbar">
+        <item name="android:layout_margin">@dimen/ds_screen_edge</item>
+        <item name="android:elevation">@dimen/ds_elevation_overlay</item>
+        <item name="backgroundTint">@color/ds_surface_inverse</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.DS.Medium</item>
+    </style>
+
+    <style name="Widget.DS.Snackbar.Text" parent="Widget.Material3.Snackbar.TextView">
+        <item name="android:textAppearance">@style/TextAppearance.DS.Body</item>
+        <item name="android:textColor">@color/ds_on_surface_inverse</item>
+        <item name="android:maxLines">3</item>
+    </style>
 
 </resources>

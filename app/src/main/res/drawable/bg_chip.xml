@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Map-type chip: raised when idle, primary container when selected -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_selected="true">
+        <ripple android:color="@color/ds_ripple">
+            <item>
+                <shape android:shape="rectangle">
+                    <corners android:radius="@dimen/ds_radius_pill" />
+                    <solid android:color="@color/ds_primary_container" />
+                </shape>
+            </item>
+        </ripple>
+    </item>
+    <item>
+        <ripple android:color="@color/ds_ripple">
+            <item>
+                <shape android:shape="rectangle">
+                    <corners android:radius="@dimen/ds_radius_pill" />
+                    <solid android:color="@color/ds_surface_raised" />
+                </shape>
+            </item>
+        </ripple>
+    </item>
+</selector>

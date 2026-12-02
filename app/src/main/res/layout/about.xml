@@ -1,43 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    android:orientation="horizontal"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:padding="24dp"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="@dimen/ds_dialog_padding"
     tools:viewBindingIgnore="true">
 
     <ImageView
-        android:layout_width="48dp"
-        android:layout_height="48dp"
+        android:layout_width="@dimen/ds_size_logo"
+        android:layout_height="@dimen/ds_size_logo"
+        android:importantForAccessibility="no"
         android:src="@mipmap/ic_launcher_round" />
 
     <LinearLayout
-        android:orientation="vertical"
-        android:layout_width="wrap_content"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="16dp">
+        android:layout_marginStart="@dimen/ds_space_16"
+        android:layout_weight="1"
+        android:orientation="vertical">
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/design_about_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textSize="18sp"
-            android:textAppearance="@android:style/TextAppearance.Material.Body1" />
+            android:textAppearance="@style/TextAppearance.DS.Title" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/design_about_version"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textSize="14sp" />
+            android:textAppearance="@style/TextAppearance.DS.BodySmall" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/design_about_info"
-            android:layout_marginTop="8dp"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textSize="14sp"
-            android:textColor="?android:textColorSecondary" />
+            android:layout_marginTop="@dimen/ds_space_12"
+            android:textAppearance="@style/TextAppearance.DS.Body"
+            android:textColor="@color/ds_text_secondary" />
 
     </LinearLayout>
 

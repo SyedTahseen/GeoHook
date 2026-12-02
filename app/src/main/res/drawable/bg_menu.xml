@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Popup menu surface (same fill + radius as dialogs) -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetLeft="@dimen/ds_menu_inset"
+    android:insetTop="@dimen/ds_menu_inset"
+    android:insetRight="@dimen/ds_menu_inset"
+    android:insetBottom="@dimen/ds_menu_inset">
+    <shape android:shape="rectangle">
+        <solid android:color="@color/ds_surface_raised" />
+        <corners android:radius="@dimen/ds_radius_medium" />
+        <padding
+            android:top="@dimen/ds_space_8"
+            android:bottom="@dimen/ds_space_8" />
+    </shape>
+</inset>

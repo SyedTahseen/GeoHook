@@ -1,11 +1,52 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  DESIGN SYSTEM · COLOR TOKENS (light). Dark overrides live in values-night/colors.xml.
+  Layouts, drawables and styles reference ONLY these tokens – never raw hex values.
+
+  Layering (each step up is one level closer to the user):
+    ds_surface          screens and panels (the canvas)
+    ds_surface_nav      bottom navigation bar
+    ds_surface_variant  tonal fills: inputs, icon circles, tonal buttons, name pills
+    ds_surface_raised   floating things: search bar, chips, FABs, menus, dialogs
+    ds_surface_inverse  transient feedback (snackbar), the only inverted surface
+-->
 <resources>
 
-    <color name="primary">#7D98B3</color>
-    <!--
-    <color name="primary_dark">#ff24457f</color>
-    <color name="primary_light">#BBDEFB</color>
-    -->
-    <color name="ic_launcher_background">#CCCCCC</color>
+    <!-- Brand -->
+    <color name="ds_primary">#1A66FF</color>               <!-- filled actions (start FAB) -->
+    <color name="ds_on_primary">#FFFFFF</color>
+    <color name="ds_accent">#1456D6</color>                <!-- accent as text / icon / control (lighter in dark for contrast) -->
+    <color name="ds_on_accent">#FFFFFF</color>
+    <color name="ds_primary_container">#D6E4FF</color>     <!-- selected chip, active nav indicator -->
+    <color name="ds_on_primary_container">#0B3FA8</color>
+
+    <!-- Surfaces -->
+    <color name="ds_surface">#FFFFFF</color>
+    <color name="ds_surface_nav">#F0F4F8</color>
+    <color name="ds_surface_variant">#F0F4F8</color>
+    <color name="ds_surface_raised">#FFFFFF</color>
+
+    <!-- Content -->
+    <color name="ds_text_primary">#1F1F1F</color>
+    <color name="ds_text_secondary">#5F6368</color>
+
+    <!-- Inverse (transient feedback: snackbar). Dark in light theme, light in dark theme -->
+    <color name="ds_surface_inverse">#2E3135</color>
+    <color name="ds_on_surface_inverse">#F2F2F2</color>
+
+    <!-- Lines & interaction -->
+    <color name="ds_outline">#1F000000</color>             <!-- hairline dividers -->
+    <color name="ds_outline_strong">#C4CBD4</color>        <!-- control outlines (switch track, etc.) -->
+    <color name="ds_ripple">#22000000</color>
+
+    <!-- Status -->
+    <color name="ds_danger">#D93025</color>                <!-- stop FAB -->
+    <color name="ds_on_danger">#FFFFFF</color>
+
+    <!-- Joystick overlay (floats above other apps, so it is theme independent) -->
+    <color name="ds_joystick_track">#99A1A1A6</color>
+
+    <!-- Launcher icon -->
+    <color name="ic_launcher_background">@color/ds_primary</color>
 
 </resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  DESIGN SYSTEM · MOTION TOKENS
+  Used by res/anim/*, res/interpolator/* and ui/design/DsMotion.kt, so XML and code animate
+  with the same timing. Enter is slower than exit: things arrive gently and leave quickly.
+-->
+<resources>
+    <integer name="ds_motion_press">100</integer>   <!-- press / release feedback -->
+    <integer name="ds_motion_enter">220</integer>   <!-- appear: fades, pops, dialogs -->
+    <integer name="ds_motion_exit">140</integer>    <!-- disappear -->
+    <integer name="ds_motion_confirm">1500</integer> <!-- how long an in-place "done" state (copy → check) stays before reverting -->
+
+    <!-- Identifies the running show/hide animation on a View (see DsMotion.kt) -->
+    <item name="ds_motion_anim" type="id" />
+
+    <!-- Platform overscroll toggle (was values/overscroll..xml) -->
+    <integer name="overscroll_enabled">1</integer>
+</resources>
