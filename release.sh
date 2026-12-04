@@ -17,10 +17,10 @@ if [ -n "$(git status --porcelain)" ]; then
   exit 1
 fi
 
-echo "Releasing $VERSION in 4s... (Ctrl+C to cancel)"
+echo "Releasing $VERSION_STRING in 4s... (Ctrl+C to cancel)"
 sleep 4
 
 git push
-git tag "$VERSION"
-git push origin "$VERSION"
+git tag "$VERSION_STRING"
+git push origin "$VERSION_STRING"
 echo "Done. Watch the build at: https://github.com/syedtahseen/GeoHook/actions"

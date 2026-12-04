@@ -54,10 +54,10 @@ object PrefManager {
     val isStarted: Boolean
         get() = pref.getBoolean(START, false)
 
-    val getLat: Double
+    val latitude: Double
         get() = pref.getFloat(LATITUDE, DEFAULT_LAT).toDouble()
 
-    val getLng: Double
+    val longitude: Double
         get() = pref.getFloat(LONGITUDE, DEFAULT_LNG).toDouble()
 
     var isSystemHooked: Boolean

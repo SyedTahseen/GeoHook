@@ -1,10 +1,14 @@
 package io.github.syedtahseen.geohook.ui
 
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.core.app.ActivityCompat
+import android.annotation.SuppressLint
+import android.content.Context
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Looper
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
+import com.google.android.gms.maps.LocationSource
 import com.google.android.gms.maps.OnMapReadyCallback
 import com.google.android.gms.maps.SupportMapFragment
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
@@ -15,7 +19,6 @@ import com.google.android.gms.maps.model.MarkerOptions
 import io.github.syedtahseen.geohook.R
 
 class MapActivity : BaseMapActivity(), OnMapReadyCallback, GoogleMap.OnMapClickListener {
-
     private lateinit var mMap: GoogleMap
     private var mMarker: Marker? = null
 
@@ -63,11 +66,7 @@ class MapActivity : BaseMapActivity(), OnMapReadyCallback, GoogleMap.OnMapClickL
     override fun onMapReady(googleMap: GoogleMap) {
         mMap = googleMap
         with(mMap) {
-            if (ActivityCompat.checkSelfPermission(this@MapActivity, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-                isMyLocationEnabled = true
-            } else {
-                ActivityCompat.requestPermissions(this@MapActivity, arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), 99)
-            }
+            if (hasLocationPermission()) enableMyLocation() else requestLocationPermission()
             isTrafficEnabled = true
             uiSettings.isMyLocationButtonEnabled = false
             uiSettings.isZoomControlsEnabled = false
@@ -80,8 +79,8 @@ class MapActivity : BaseMapActivity(), OnMapReadyCallback, GoogleMap.OnMapClickL
             )
             mapType = viewModel.mapType
 
-            lat = viewModel.getLat
-            lon = viewModel.getLng
+            lat = viewModel.latitude
+            lon = viewModel.longitude
             val saved = LatLng(lat, lon)
             mMarker = addMarker(
                 MarkerOptions()
@@ -93,6 +92,37 @@ class MapActivity : BaseMapActivity(), OnMapReadyCallback, GoogleMap.OnMapClickL
             animateCamera(CameraUpdateFactory.newLatLngZoom(saved, DEFAULT_ZOOM))
 
             setOnMapClickListener(this@MapActivity)
+        }
+    }
+
+    private fun enableMyLocation() {
+        if (!::mMap.isInitialized) return
+        mMap.setLocationSource(deviceLocationSource)
+        mMap.isMyLocationEnabled = true
+    }
+
+    override fun onLocationPermissionGranted() = enableMyLocation()
+
+    private val deviceLocationSource = object : LocationSource {
+        private var listener: LocationListener? = null
+
+        @SuppressLint("MissingPermission")
+        override fun activate(callback: LocationSource.OnLocationChangedListener) {
+            val manager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            val l = LocationListener { location: Location -> callback.onLocationChanged(location) }
+            listener = l
+            val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+                .filter { manager.isProviderEnabled(it) }
+            providers.forEach { provider ->
+                manager.getLastKnownLocation(provider)?.let(callback::onLocationChanged)
+                manager.requestLocationUpdates(provider, 1000L, 0f, l, Looper.getMainLooper())
+            }
+        }
+
+        override fun deactivate() {
+            val manager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            listener?.let(manager::removeUpdates)
+            listener = null
         }
     }
 

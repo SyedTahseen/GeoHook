@@ -48,7 +48,6 @@ data class RouteState(
 )
 
 class RouteService : Service() {
-
     private data class Point(val lat: Double, val lon: Double)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -142,7 +141,10 @@ class RouteService : Service() {
         stopSelf()
     }
 
-    private fun push(p: Point) = PrefManager.update(start = true, la = p.lat, ln = p.lon)
+    private fun push(p: Point) {
+        if (!running) return
+        PrefManager.update(start = true, la = p.lat, ln = p.lon)
+    }
 
     private fun pointAt(path: List<Point>, cumulative: DoubleArray, d: Double): Point {
         var i = 1
@@ -272,6 +274,7 @@ class RouteService : Service() {
         }
 
         fun stop(context: Context) {
+            running = false
             context.startService(Intent(context, RouteService::class.java).setAction(ACTION_STOP))
         }
     }

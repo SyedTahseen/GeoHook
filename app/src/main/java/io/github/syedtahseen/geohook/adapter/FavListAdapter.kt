@@ -15,7 +15,6 @@ import java.util.Locale
 class FavListAdapter : ListAdapter<Favorite, FavListAdapter.ViewHolder>(FavDiffCallback()) {
 
     var onItemClick: ((Favorite) -> Unit)? = null
-    var onItemDelete: ((Favorite) -> Unit)? = null
     var onItemEdit: ((Favorite) -> Unit)? = null
     var onItemMore: ((View, Favorite) -> Unit)? = null
 

@@ -25,6 +25,7 @@ class JoystickService : Service() {
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate() {
         super.onCreate()
+        running = true
         val windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         wm = windowManager
         val inflater = getSystemService(Context.LAYOUT_INFLATER_SERVICE) as LayoutInflater
@@ -34,7 +35,7 @@ class JoystickService : Service() {
         val joystick = container.findViewById<JoystickView>(R.id.joystickView_right)
         joystick.setOnTouchListener { _, event ->
             if (event.action == MotionEvent.ACTION_UP) {
-                updateLocation(PrefManager.getLat, PrefManager.getLng)
+                updateLocation(PrefManager.latitude, PrefManager.longitude)
             }
             false
         }
@@ -42,8 +43,8 @@ class JoystickService : Service() {
             val radians = Math.toRadians(angle.toDouble())
             val step = strength / 30
             updateLocation(
-                lat = PrefManager.getLat + sin(radians) / 100000.0 * step,
-                lon = PrefManager.getLng + cos(radians) / 100000.0 * step,
+                lat = PrefManager.latitude + sin(radians) / 100000.0 * step,
+                lon = PrefManager.longitude + cos(radians) / 100000.0 * step,
             )
         }
 
@@ -61,6 +62,7 @@ class JoystickService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        running = false
         super.onDestroy()
         joystickContainerView?.let { wm?.removeView(it) }
         joystickContainerView = null
@@ -68,5 +70,11 @@ class JoystickService : Service() {
 
     private fun updateLocation(lat: Double, lon: Double) {
         PrefManager.update(start = PrefManager.isStarted, la = lat, ln = lon)
+    }
+
+    companion object {
+        @Volatile
+        var running = false
+            private set
     }
 }

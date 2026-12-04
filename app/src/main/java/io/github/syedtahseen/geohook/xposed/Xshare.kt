@@ -8,10 +8,10 @@ class Xshare(private val prefs: SharedPreferences) {
     val isStarted: Boolean
         get() = prefs.getBoolean(PrefKeys.START, false)
 
-    val getLat: Double
+    val latitude: Double
         get() = prefs.getFloat(PrefKeys.LATITUDE, PrefKeys.DEFAULT_LAT).toDouble()
 
-    val getLng: Double
+    val longitude: Double
         get() = prefs.getFloat(PrefKeys.LONGITUDE, PrefKeys.DEFAULT_LNG).toDouble()
 
     val isHookedSystem: Boolean

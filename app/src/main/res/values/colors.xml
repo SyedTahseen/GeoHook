@@ -27,5 +27,4 @@
 
     <color name="ds_joystick_track">#99A1A1A6</color>
 
-    <color name="ic_launcher_background">@color/ds_primary</color>
 </resources>

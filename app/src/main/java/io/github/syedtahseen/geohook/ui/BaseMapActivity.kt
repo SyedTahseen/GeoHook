@@ -6,9 +6,9 @@ import android.app.Notification
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.DialogInterface
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
 import android.location.Address
@@ -18,13 +18,10 @@ import android.location.LocationManager
 import android.os.Bundle
 import android.os.Looper
 import android.provider.Settings
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
-import android.content.res.ColorStateList
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
@@ -38,7 +35,9 @@ import androidx.appcompat.widget.PopupMenu
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -50,8 +49,6 @@ import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import io.github.syedtahseen.geohook.utils.ext.createStyled
-import io.github.syedtahseen.geohook.utils.ext.showStyled
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.syedtahseen.geohook.R
@@ -63,6 +60,7 @@ import io.github.syedtahseen.geohook.ui.design.dsHide
 import io.github.syedtahseen.geohook.ui.design.dsPressable
 import io.github.syedtahseen.geohook.ui.design.dsShow
 import io.github.syedtahseen.geohook.ui.viewmodel.MainViewModel
+import io.github.syedtahseen.geohook.update.UpdateChecker
 import io.github.syedtahseen.geohook.utils.JoystickService
 import io.github.syedtahseen.geohook.utils.NotificationsChannel
 import io.github.syedtahseen.geohook.utils.PrefManager
@@ -70,21 +68,29 @@ import io.github.syedtahseen.geohook.utils.RouteService
 import io.github.syedtahseen.geohook.utils.RouteState
 import io.github.syedtahseen.geohook.utils.RouteStatus
 import io.github.syedtahseen.geohook.utils.TravelMode
-import io.github.syedtahseen.geohook.utils.ext.*
-import io.github.syedtahseen.geohook.update.UpdateChecker
+import io.github.syedtahseen.geohook.utils.ext.PendingMessage
+import io.github.syedtahseen.geohook.utils.ext.createStyled
+import io.github.syedtahseen.geohook.utils.ext.formatCoordinates
+import io.github.syedtahseen.geohook.utils.ext.formatDistance
+import io.github.syedtahseen.geohook.utils.ext.formatDuration
+import io.github.syedtahseen.geohook.utils.ext.getAddress
+import io.github.syedtahseen.geohook.utils.ext.isNetworkConnected
+import io.github.syedtahseen.geohook.utils.ext.showStyled
+import io.github.syedtahseen.geohook.utils.ext.showToast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 import java.io.IOException
 import java.util.Locale
+import kotlin.math.abs
 
 @AndroidEntryPoint
-abstract class BaseMapActivity: AppCompatActivity() {
-
-    protected var lat: Double = PrefManager.getLat
-    protected var lon: Double = PrefManager.getLng
+abstract class BaseMapActivity : AppCompatActivity() {
+    protected var lat: Double = PrefManager.latitude
+    protected var lon: Double = PrefManager.longitude
     protected val viewModel by viewModels<MainViewModel>()
     protected val binding by lazy { ActivityMapBinding.inflate(layoutInflater) }
 
@@ -119,7 +125,7 @@ abstract class BaseMapActivity: AppCompatActivity() {
         setupNavView(savedInstanceState?.getInt(STATE_TAB, R.id.nav_explore) ?: R.id.nav_explore)
         setupButtons()
         viewModel.response.observe(this) {
-            showToast(getString(if (it == MainViewModel.SAVE_FAILED) R.string.cant_save else R.string.save))
+            showToast(getString(if (it == MainViewModel.SAVE_FAILED) R.string.cant_save else R.string.place_saved))
         }
         if (PrefManager.isJoystickEnabled) {
             startService(Intent(this, JoystickService::class.java))
@@ -128,17 +134,17 @@ abstract class BaseMapActivity: AppCompatActivity() {
     }
 
     private fun setupNavView(savedTab: Int) {
-
-        binding.mapContainer.map.setOnApplyWindowInsetsListener { _, insets ->
-            val topInset: Int = insets.systemWindowInsetTop
-            val bottomInset: Int = insets.systemWindowInsetBottom
+        ViewCompat.setOnApplyWindowInsetsListener(binding.mapContainer.map) { _, windowInsets ->
+            val bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val topInset = bars.top
+            val bottomInset = bars.bottom
             val extraTop = resources.getDimensionPixelSize(R.dimen.ds_space_8)
             binding.topBar.setPadding(0, topInset + extraTop, 0, 0)
             binding.youPanel.setPadding(0, topInset + extraTop, 0, 0)
             binding.settingsPanel.setPadding(0, topInset + extraTop, 0, 0)
             binding.routePanel.setPadding(0, topInset + extraTop, 0, 0)
             binding.bottomNav.setPadding(0, 0, 0, bottomInset)
-            insets.consumeSystemWindowInsets()
+            WindowInsetsCompat.CONSUMED
         }
 
         setupMapTypeChips()
@@ -161,6 +167,7 @@ abstract class BaseMapActivity: AppCompatActivity() {
     private fun setupButtons() {
         binding.addfavorite.setOnClickListener { addFavoriteDialog() }
         binding.getlocation.setOnClickListener { getLastLocation() }
+        binding.moveButton.setOnClickListener { moveActiveLocation() }
 
         if (viewModel.isStarted) {
             binding.startButton.visibility = View.GONE
@@ -171,20 +178,20 @@ abstract class BaseMapActivity: AppCompatActivity() {
             val latitude = lat
             val longitude = lon
             viewModel.update(true, latitude, longitude)
+            Timber.tag("Location").i("Spoofing started at %.6f, %.6f", latitude, longitude)
             placeMarker(latitude, longitude)
             moveMapToNewLocation()
             binding.startButton.dsHide(enter = DsEnter.POP)
             binding.stopButton.dsShow(enter = DsEnter.POP)
-            lifecycleScope.launch {
-                val address = getAddress(latitude, longitude)
-                showStartNotification(address.ifEmpty { formatCoordinates(latitude, longitude) })
-            }
+            notifyLocationSet(latitude, longitude)
             showToast(getString(R.string.location_set))
         }
         binding.stopButton.setOnClickListener {
             if (RouteService.running) RouteService.stop(this)
             viewModel.update(false, lat, lon)
+            Timber.tag("Location").i("Spoofing stopped")
             clearMarker()
+            hideMoveButton()
             binding.stopButton.dsHide(enter = DsEnter.POP)
             binding.startButton.dsShow(enter = DsEnter.POP)
             cancelNotification()
@@ -379,6 +386,7 @@ abstract class BaseMapActivity: AppCompatActivity() {
                     lat = result.lat
                     lon = result.lon
                     moveMapToNewLocation()
+                    offerMoveWhileActive()
                 }
                 is SearchResult.Failed -> showToast(result.message)
             }
@@ -392,6 +400,7 @@ abstract class BaseMapActivity: AppCompatActivity() {
             if (match != null) SearchResult.Found(match.latitude, match.longitude)
             else SearchResult.Failed(getString(R.string.address_not_found))
         } catch (e: IOException) {
+            Timber.tag("Search").w(e, "Geocoding failed for '%s'", address)
             SearchResult.Failed(getString(R.string.no_internet))
         } catch (e: IllegalArgumentException) {
             SearchResult.Failed(getString(R.string.address_not_found))
@@ -421,24 +430,20 @@ abstract class BaseMapActivity: AppCompatActivity() {
 
     private fun setupSearchSuggestions() {
         val box = binding.search.searchBox
-        box.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                if (suppressSuggestions) return
-                val query = s?.toString()?.trim().orEmpty()
-                suggestionJob?.cancel()
-                if (query.length < 3 || COORDINATE_REGEX.matches(query)) {
-                    hideSuggestions()
-                    return
-                }
-                suggestionJob = lifecycleScope.launch {
-                    delay(400)
-                    val results = fetchSuggestions(query)
-                    if (results.isEmpty()) hideSuggestions() else showSuggestions(results)
-                }
+        box.doAfterTextChanged { text ->
+            if (suppressSuggestions) return@doAfterTextChanged
+            val query = text?.toString()?.trim().orEmpty()
+            suggestionJob?.cancel()
+            if (query.length < 3 || COORDINATE_REGEX.matches(query)) {
+                hideSuggestions()
+                return@doAfterTextChanged
             }
-        })
+            suggestionJob = lifecycleScope.launch {
+                delay(SUGGESTION_DEBOUNCE_MS)
+                val results = fetchSuggestions(query)
+                if (results.isEmpty()) hideSuggestions() else showSuggestions(results)
+            }
+        }
         box.setOnFocusChangeListener { _, hasFocus -> if (!hasFocus) hideSuggestions() }
     }
 
@@ -455,6 +460,7 @@ abstract class BaseMapActivity: AppCompatActivity() {
                 Suggestion(title, subtitle, a.latitude, a.longitude)
             }.distinctBy { it.title + it.subtitle }
         } catch (e: IOException) {
+            Timber.tag("Search").w(e, "Suggestion lookup failed")
             emptyList()
         } catch (e: IllegalArgumentException) {
             emptyList()
@@ -482,16 +488,42 @@ abstract class BaseMapActivity: AppCompatActivity() {
         binding.suggestionsCard.dsHide()
     }
 
-    protected fun showCoordinatesInSearch(latitude: Double, longitude: Double) {
+    private fun setSearchText(text: String) {
         hideSuggestions()
         val box = binding.search.searchBox
         suppressSuggestions = true
-        box.setText(formatCoordinates(latitude, longitude))
+        box.setText(text)
         box.setSelection(box.text.length)
         suppressSuggestions = false
         box.clearFocus()
+        hideKeyboard(box)
+    }
+
+    private fun hideKeyboard(view: View) {
         (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
-            .hideSoftInputFromWindow(box.windowToken, 0)
+            .hideSoftInputFromWindow(view.windowToken, 0)
+    }
+
+    private fun offerMoveWhileActive() {
+        val differs = abs(viewModel.latitude - lat) >= SAME_SPOT_EPS ||
+            abs(viewModel.longitude - lon) >= SAME_SPOT_EPS
+        val show = viewModel.isStarted && !RouteService.running && pickTarget == null && differs
+        if (show) binding.moveButton.dsShow(enter = DsEnter.POP) else hideMoveButton()
+    }
+
+    private fun hideMoveButton() {
+        if (binding.moveButton.visibility == View.VISIBLE) binding.moveButton.dsHide(enter = DsEnter.POP)
+    }
+
+    private fun moveActiveLocation() {
+        val targetLat = lat
+        val targetLon = lon
+
+        viewModel.update(true, targetLat, targetLon)
+        placeMarker(targetLat, targetLon)
+        hideMoveButton()
+        notifyLocationSet(targetLat, targetLon)
+        showToast(getString(R.string.location_moved))
     }
 
     protected fun selectPosition(latitude: Double, longitude: Double) {
@@ -500,21 +532,16 @@ abstract class BaseMapActivity: AppCompatActivity() {
         lat = latitude
         lon = longitude
         placeMarker(latitude, longitude)
-        showCoordinatesInSearch(latitude, longitude)
+        setSearchText(formatCoordinates(latitude, longitude))
+        offerMoveWhileActive()
     }
 
     private fun onSuggestionSelected(sug: Suggestion) {
-        hideSuggestions()
-        suppressSuggestions = true
-        binding.search.searchBox.setText(sug.title)
-        binding.search.searchBox.setSelection(binding.search.searchBox.text.length)
-        suppressSuggestions = false
-        binding.search.searchBox.clearFocus()
-        (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
-            .hideSoftInputFromWindow(binding.search.searchBox.windowToken, 0)
+        setSearchText(sug.title)
         lat = sug.lat
         lon = sug.lon
         moveMapToNewLocation()
+        offerMoveWhileActive()
     }
 
     private val mapTypeChips by lazy {
@@ -583,8 +610,7 @@ abstract class BaseMapActivity: AppCompatActivity() {
             panels.forEach { it.dsHide(animate) }
         }
         if (tabId != R.id.nav_explore) {
-            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-            imm.hideSoftInputFromWindow(binding.root.windowToken, 0)
+            hideKeyboard(binding.root)
         }
     }
 
@@ -603,7 +629,11 @@ abstract class BaseMapActivity: AppCompatActivity() {
 
     companion object {
         private const val STATE_TAB = "selected_tab"
+        private const val SAME_SPOT_EPS = 5e-5
+        private const val SUGGESTION_DEBOUNCE_MS = 400L
         private const val PERMISSION_ID = 42
+        private val LOCATION_PERMISSIONS =
+            arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
         private val COORDINATE_REGEX = Regex("[-+]?\\d{1,3}([.]\\d+)?, *[-+]?\\d{1,3}([.]\\d+)?")
 
         private fun parseCoordinates(text: String): Pair<Double, Double>? {
@@ -613,7 +643,7 @@ abstract class BaseMapActivity: AppCompatActivity() {
         }
     }
 
-    private fun checkModuleEnabled(){
+    private fun checkModuleEnabled() {
         viewModel.isXposed.observe(this) { isXposed ->
             xposedDialog?.dismiss()
             xposedDialog = null
@@ -634,7 +664,7 @@ abstract class BaseMapActivity: AppCompatActivity() {
         if (shownMapType != -1) syncMapType()
     }
 
-    protected fun addFavoriteDialog() {
+    private fun addFavoriteDialog() {
         if (isMarkerHidden()) {
             showToast(getString(R.string.location_not_select))
             return
@@ -759,6 +789,7 @@ abstract class BaseMapActivity: AppCompatActivity() {
         lon = ln
         binding.bottomNav.selectedItemId = R.id.nav_explore
         moveMapToNewLocation()
+        offerMoveWhileActive()
     }
 
     private fun showRenameDialog(fav: Favorite) {
@@ -817,7 +848,7 @@ abstract class BaseMapActivity: AppCompatActivity() {
                         dialog.dismiss()
                     }
                     is MainViewModel.State.Failed -> {
-                        showToast(getString(R.string.bs_update_download_failed))
+                        showToast(getString(R.string.update_download_failed))
                         viewModel.cancelDownload()
                         dialog.dismiss()
                     }
@@ -830,8 +861,15 @@ abstract class BaseMapActivity: AppCompatActivity() {
         viewModel.startDownload(update)
     }
 
-    protected fun showStartNotification(address: String){
-        notificationsChannel.showNotification(this){
+    private fun notifyLocationSet(latitude: Double, longitude: Double) {
+        lifecycleScope.launch {
+            val address = getAddress(latitude, longitude)
+            showStartNotification(address.ifEmpty { formatCoordinates(latitude, longitude) })
+        }
+    }
+
+    private fun showStartNotification(address: String) {
+        notificationsChannel.showNotification(this) {
             it.setSmallIcon(R.drawable.ic_stop)
             it.setColor(ContextCompat.getColor(this, R.color.ds_primary))
             it.setContentTitle(getString(R.string.location_set))
@@ -842,14 +880,14 @@ abstract class BaseMapActivity: AppCompatActivity() {
         }
     }
 
-    protected fun cancelNotification(){
+    private fun cancelNotification() {
         notificationsChannel.cancelAllNotifications(this)
     }
 
     @SuppressLint("MissingPermission")
-    protected fun getLastLocation() {
-        if (!checkPermissions()) {
-            requestPermissions()
+    private fun getLastLocation() {
+        if (!hasLocationPermission()) {
+            requestLocationPermission()
             return
         }
         if (!isLocationEnabled()) {
@@ -865,6 +903,7 @@ abstract class BaseMapActivity: AppCompatActivity() {
                 lat = location.latitude
                 lon = location.longitude
                 moveMapToNewLocation()
+                offerMoveWhileActive()
             }
         }
     }
@@ -885,6 +924,7 @@ abstract class BaseMapActivity: AppCompatActivity() {
             lat = location.latitude
             lon = location.longitude
             moveMapToNewLocation()
+            offerMoveWhileActive()
         }
     }
 
@@ -895,18 +935,16 @@ abstract class BaseMapActivity: AppCompatActivity() {
         )
     }
 
-    private fun checkPermissions(): Boolean =
-        listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION).all {
+    protected fun hasLocationPermission(): Boolean =
+        LOCATION_PERMISSIONS.any {
             ActivityCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
         }
 
-    private fun requestPermissions() {
-        ActivityCompat.requestPermissions(
-            this,
-            arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION),
-            PERMISSION_ID
-        )
+    protected fun requestLocationPermission() {
+        ActivityCompat.requestPermissions(this, LOCATION_PERMISSIONS, PERMISSION_ID)
     }
+
+    protected open fun onLocationPermissionGranted() {}
 
     override fun onRequestPermissionsResult(
         requestCode: Int,
@@ -914,8 +952,8 @@ abstract class BaseMapActivity: AppCompatActivity() {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-
-        if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+        if (requestCode == PERMISSION_ID && hasLocationPermission()) {
+            onLocationPermissionGranted()
             getLastLocation()
         }
     }

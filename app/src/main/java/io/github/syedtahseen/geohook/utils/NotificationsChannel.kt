@@ -7,7 +7,8 @@ import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import io.github.syedtahseen.geohook.R
-class NotificationsChannel{
+
+class NotificationsChannel {
 
     private fun createChannelIfNeeded(
         context: Context,
@@ -27,8 +28,8 @@ class NotificationsChannel{
     fun createNotification(
         context: Context,
         channelId: String = LOCATION_CHANNEL,
-        channelName: String = context.getString(R.string.title),
-        channelDescription: String? = context.getString(R.string.des),
+        channelName: String = context.getString(R.string.notification_channel_name),
+        channelDescription: String? = context.getString(R.string.notification_channel_description),
         importance: Int = NotificationManager.IMPORTANCE_DEFAULT,
         options: (NotificationCompat.Builder) -> Unit
     ): Notification {

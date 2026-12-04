@@ -22,6 +22,10 @@ object PrefKeys {
     const val ROUTE_ROADS = "route_roads"
     const val ROUTE_LOOP = "route_loop"
 
+    const val BACKUP_EXPORT = "backup_export"
+    const val BACKUP_RESTORE = "backup_restore"
+    const val ABOUT = "about"
+
     const val REMOTE_GROUP = "settings"
 
     const val DEFAULT_LAT = 40.7128f

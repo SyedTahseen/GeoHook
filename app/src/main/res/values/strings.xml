@@ -12,9 +12,11 @@
     <string name="address_not_found">Address not found</string>
     <string name="cant_save">Can\'t save</string>
     <string name="location_set">Location set</string>
-    <string name="title">Location set notification</string>
-    <string name="des">Show notification when location is set</string>
+    <string name="notification_channel_name">Location set notification</string>
+    <string name="notification_channel_description">Show notification when location is set</string>
     <string name="location_unset">Location unset</string>
+    <string name="location_moved">Location moved</string>
+    <string name="move_here">Move here</string>
     <string name="no_internet">No Internet</string>
     <string name="turn_on_location">Turn on location</string>
     <string name="getlocation_desc">Get current location</string>
@@ -29,11 +31,11 @@
     <string name="download_manager_description">Downloading update</string>
     <string name="update_button">Update</string>
     <string name="update_available">Update available</string>
-    <string name="bs_update_download_failed">Failed</string>
+    <string name="update_download_failed">Failed</string>
 
     <string name="add_fav_dialog_title">Save</string>
     <string name="location_not_select">Location not selected</string>
-    <string name="save">Save</string>
+    <string name="place_saved">Saved</string>
 
     <string name="xposed">Xposed</string>
     <string name="settings">Settings</string>

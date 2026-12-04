@@ -52,8 +52,8 @@ class MainViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
-    val getLat = PrefManager.getLat
-    val getLng = PrefManager.getLng
+    val latitude = PrefManager.latitude
+    val longitude = PrefManager.longitude
     val isStarted = PrefManager.isStarted
     val mapType = PrefManager.mapType
 

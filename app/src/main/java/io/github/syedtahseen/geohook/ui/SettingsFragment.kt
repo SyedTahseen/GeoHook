@@ -1,41 +1,38 @@
 package io.github.syedtahseen.geohook.ui
 
-
-import android.app.ActivityManager
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
-import android.text.Editable
 import android.text.InputType
-import android.text.TextWatcher
 import android.text.method.DigitsKeyListener
 import android.view.View
 import android.widget.EditText
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
-import io.github.syedtahseen.geohook.ui.viewmodel.MainViewModel
-import io.github.syedtahseen.geohook.utils.BackupManager
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import androidx.appcompat.app.AppCompatDelegate
-import androidx.preference.ListPreference
 import androidx.preference.EditTextPreference
+import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceDataStore
 import androidx.preference.PreferenceFragmentCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import io.github.syedtahseen.geohook.utils.ext.showStyled
 import io.github.syedtahseen.geohook.R
+import io.github.syedtahseen.geohook.ui.viewmodel.MainViewModel
+import io.github.syedtahseen.geohook.utils.BackupManager
 import io.github.syedtahseen.geohook.utils.JoystickService
 import io.github.syedtahseen.geohook.utils.PrefKeys
 import io.github.syedtahseen.geohook.utils.PrefManager
 import io.github.syedtahseen.geohook.utils.ext.PendingMessage
 import io.github.syedtahseen.geohook.utils.ext.showAboutDialog
+import io.github.syedtahseen.geohook.utils.ext.showStyled
 import io.github.syedtahseen.geohook.utils.ext.showToast
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import timber.log.Timber
 
 class SettingsFragment : PreferenceFragmentCompat() {
 
@@ -58,7 +55,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
                         it.write(json.toByteArray(Charsets.UTF_8))
                     }
                 }
-            }.isSuccess
+            }.onFailure { Timber.e(it, "Backup export failed") }.isSuccess
             requireContext().showToast(getString(if (ok) R.string.backup_saved else R.string.backup_failed))
         }
     }
@@ -85,6 +82,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
                 PendingMessage.text = getString(R.string.backup_restored, count)
                 activity?.recreate()
             } catch (e: Exception) {
+                Timber.e(e, "Backup restore failed")
                 requireContext().showToast(getString(R.string.restore_failed, e.message ?: ""))
             }
         }
@@ -121,28 +119,29 @@ class SettingsFragment : PreferenceFragmentCompat() {
             true
         }
 
-        findPreference<Preference>("backup_export")?.setOnPreferenceClickListener {
+        findPreference<Preference>(PrefKeys.BACKUP_EXPORT)?.setOnPreferenceClickListener {
             exportLauncher.launch(BackupManager.fileName())
             true
         }
-        findPreference<Preference>("backup_restore")?.setOnPreferenceClickListener {
+        findPreference<Preference>(PrefKeys.BACKUP_RESTORE)?.setOnPreferenceClickListener {
             importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
             true
         }
 
-        findPreference<Preference>("about")?.setOnPreferenceClickListener {
+        findPreference<Preference>(PrefKeys.ABOUT)?.setOnPreferenceClickListener {
             requireContext().showAboutDialog()
             true
         }
 
         findPreference<Preference>(PrefKeys.JOYSTICK)?.let {
             it.setOnPreferenceClickListener {
-                if (askOverlayPermission()){
-                    if (isJoystickRunning()) {
-                        requireContext().stopService(Intent(context,JoystickService::class.java))
+                if (askOverlayPermission()) {
+                    val service = Intent(requireContext(), JoystickService::class.java)
+                    if (JoystickService.running) {
+                        requireContext().stopService(service)
                         it.summary = getString(R.string.joystick_disabled)
                     } else if (PrefManager.isStarted) {
-                        requireContext().startService(Intent(context,JoystickService::class.java))
+                        requireContext().startService(service)
                         it.summary = getString(R.string.joystick_enabled)
                     } else {
                         requireContext().showToast(getString(R.string.location_not_select))
@@ -175,7 +174,12 @@ class SettingsFragment : PreferenceFragmentCompat() {
                 if (preference.key == PrefKeys.ACCURACY) {
                     editText.inputType = InputType.TYPE_CLASS_NUMBER
                     editText.keyListener = DigitsKeyListener.getInstance("0123456789.,")
-                    editText.addTextChangedListener(getCommaReplacerTextWatcher(editText))
+                    editText.doAfterTextChanged { text ->
+                        if (text?.contains(",") == true) {
+                            editText.setText(text.toString().replace(",", "."))
+                            editText.setSelection(editText.text.length)
+                        }
+                    }
                 }
                 editText.setText(preference.text)
                 editText.setSelection(editText.text.length)
@@ -193,50 +197,13 @@ class SettingsFragment : PreferenceFragmentCompat() {
         }
     }
 
-    @Suppress("DEPRECATION")
-    private fun isJoystickRunning(): Boolean {
-        val manager = requireContext().getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        return manager.getRunningServices(Int.MAX_VALUE)
-            .any { it.service.className == JoystickService::class.java.name }
-    }
-
-
-    private fun askOverlayPermission() : Boolean {
-        if (Settings.canDrawOverlays(context)){
-            return true
-        }
-        val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context?.applicationContext?.packageName}" ))
-        requireContext().startActivity(intent)
+    private fun askOverlayPermission(): Boolean {
+        val context = requireContext()
+        if (Settings.canDrawOverlays(context)) return true
+        context.startActivity(
+            Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
+        )
         return false
-    }
-
-
-    private fun getCommaReplacerTextWatcher(editText: EditText): TextWatcher {
-        return object : TextWatcher {
-            override fun beforeTextChanged(
-                charSequence: CharSequence,
-                i: Int,
-                i1: Int,
-                i2: Int
-            ) {
-            }
-
-            override fun onTextChanged(
-                charSequence: CharSequence,
-                i: Int,
-                i1: Int,
-                i2: Int
-            ) {
-            }
-
-            override fun afterTextChanged(editable: Editable) {
-                val text = editable.toString()
-                if (text.contains(",")) {
-                    editText.setText(text.replace(",", "."))
-                    editText.setSelection(editText.text.length)
-                }
-            }
-        }
     }
 }
 
