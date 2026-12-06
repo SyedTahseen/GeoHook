@@ -16,3 +16,8 @@ local.properties
 /captures
 .externalNativeBuild
 .cxx
+
+*.apk
+*.aab
+*.hprof
+*.log

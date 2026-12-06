@@ -6,6 +6,7 @@
     <string name="map_type_satellite">Satellite</string>
     <string name="map_type_terrain">Terrain</string>
     <string name="map_type_hybrid">Hybrid</string>
+    <string name="compass_desc">Face north</string>
     <string name="map_type_bright">Bright</string>
     <string name="map_type_light">Light</string>
     <string name="map_type_dark">Dark</string>
@@ -128,11 +129,4 @@
     <string name="route_mode_walk">Walk</string>
     <string name="route_mode_bike">Bike</string>
     <string name="route_mode_car">Car</string>
-    <string name="route_preview">Preview routes</string>
-    <string name="route_preview_title">Choose a route</string>
-    <string name="route_preview_failed">Could not find a route. Check your internet connection.</string>
-    <string name="route_preview_busy">Stop the current route first.</string>
-    <string name="route_option">Route %1$d · %2$s · %3$s</string>
-    <string name="route_use">Use this route</string>
-    <string name="route_chosen">Route chosen. Tap Begin to travel it.</string>
 </resources>

@@ -7,14 +7,14 @@ import io.github.syedtahseen.geohook.utils.PrefManager
 import io.github.syedtahseen.geohook.utils.RemotePrefs
 import timber.log.Timber
 
-lateinit var gsApp: App
+lateinit var appInstance: App
 
 @HiltAndroidApp
 class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        gsApp = this
+        appInstance = this
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())
         }

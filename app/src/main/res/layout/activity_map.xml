@@ -112,6 +112,34 @@
         android:layout_alignParentBottom="true"
         app:menu="@menu/bottom_nav" />
 
+    <FrameLayout
+        android:id="@+id/compass"
+        android:layout_width="@dimen/ds_size_compass"
+        android:layout_height="@dimen/ds_size_compass"
+        android:layout_alignParentEnd="true"
+        android:layout_below="@id/topBar"
+        android:layout_marginTop="@dimen/ds_space_12"
+        android:layout_marginEnd="@dimen/ds_compass_margin_end"
+        android:visibility="gone">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/compassButton"
+            style="@style/Widget.DS.Fab"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@string/compass_desc"
+            app:cornerRadius="@dimen/ds_size_compass" />
+
+        <ImageView
+            android:id="@+id/compassNeedle"
+            android:layout_width="@dimen/ds_size_icon"
+            android:layout_height="@dimen/ds_size_icon"
+            android:layout_gravity="center"
+            android:elevation="@dimen/ds_elevation_float"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_compass_needle" />
+    </FrameLayout>
+
     <LinearLayout
         android:id="@+id/fabColumn"
         android:layout_width="wrap_content"
@@ -488,16 +516,9 @@
                     android:text="@string/route_loop" />
 
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/routePreview"
-                    style="@style/Widget.DS.Button.Tonal"
-                    android:layout_width="match_parent"
-                    android:layout_marginTop="@dimen/ds_space_24"
-                    android:text="@string/route_preview" />
-
-                <com.google.android.material.button.MaterialButton
                     android:id="@+id/routeToggle"
                     style="@style/Widget.DS.Button.Filled"
-                    android:layout_marginTop="@dimen/ds_space_12"
+                    android:layout_marginTop="@dimen/ds_space_24"
                     android:text="@string/route_begin"
                     app:icon="@drawable/ic_play" />
             </LinearLayout>

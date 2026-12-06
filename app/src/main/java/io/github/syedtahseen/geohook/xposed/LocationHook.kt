@@ -21,11 +21,6 @@ class LocationHook(
     private val module: XposedModule,
     private val settings: Xshare
 ) {
-    /**
-     * Everything one spoofed fix needs, built in one go and published as a unit so a caller never
-     * sees a latitude from one update and a longitude from the next. [bearing] is negative when the
-     * position is standing still and has no heading.
-     */
     private class Snapshot(
         val lat: Double,
         val lng: Double,
@@ -38,12 +33,10 @@ class LocationHook(
     private var snap = Snapshot(45.0, 0.0, 0f, 0f, PrefKeys.NO_BEARING)
 
     @Volatile
-    private var mLastUpdated: Long = 0
+    private var lastUpdated: Long = 0
     private val rand: Random = Random()
     private val ignorePkg = listOf("com.android.location.fused", BuildConfig.APPLICATION_ID)
 
-    // Random drift is a slow random walk (metres north/east of the chosen spot), not a fresh
-    // random offset per call, so the position wanders like a real receiver instead of teleporting.
     private val driftLock = Any()
     private var driftNorth = 0.0
     private var driftEast = 0.0
@@ -52,6 +45,8 @@ class LocationHook(
     private companion object {
         const val TAG = "GeoHook"
         const val EARTH = 6378137.0
+        const val APP_REFRESH_MS = 80L
+        const val SYSTEM_REFRESH_MS = 200L
         const val DRIFT_STEP_MS = 1000L
         const val DRIFT_DECAY = 0.92
         const val DRIFT_SIGMA_M = 0.9
@@ -76,7 +71,7 @@ class LocationHook(
     private fun updateLocation() {
         try {
             val nowMs = System.currentTimeMillis()
-            mLastUpdated = nowMs
+            lastUpdated = nowMs
             val baseLat = settings.latitude
             val baseLng = settings.longitude
             var lat = baseLat
@@ -102,7 +97,7 @@ class LocationHook(
     }
 
     private fun refresh(intervalMs: Long) {
-        if (System.currentTimeMillis() - mLastUpdated > intervalMs) updateLocation()
+        if (System.currentTimeMillis() - lastUpdated > intervalMs) updateLocation()
     }
 
     private fun unsetMockFlag(location: Location) {
@@ -113,7 +108,6 @@ class LocationHook(
         }
     }
 
-    /** Writes the snapshot's position and motion onto a fresh [Location]. */
     private fun fill(location: Location, s: Snapshot) {
         location.latitude = s.lat
         location.longitude = s.lng
@@ -131,13 +125,11 @@ class LocationHook(
     private fun spoofedFrom(origin: Location?): Location {
         val s = snap
         val location = Location(origin?.provider ?: LocationManager.GPS_PROVIDER)
-        // Keep the real fix's clock when it has one; a fix with no elapsed-realtime stamp looks
-        // arbitrarily old to apps that check how fresh a location is.
         location.time = origin?.time?.takeIf { it > 0 } ?: (System.currentTimeMillis() - 300)
         location.elapsedRealtimeNanos =
             origin?.elapsedRealtimeNanos?.takeIf { it > 0 } ?: SystemClock.elapsedRealtimeNanos()
         fill(location, s)
-        log("GS: lat: ${location.latitude}, lon: ${location.longitude}")
+        log("Spoofing: lat ${location.latitude}, lon ${location.longitude}")
         unsetMockFlag(location)
         return location
     }
@@ -152,7 +144,7 @@ class LocationHook(
     }
 
     private fun rewriteInPlace(location: Location) {
-        refresh(80)
+        refresh(APP_REFRESH_MS)
         val s = snap
         location.latitude = s.lat
         location.longitude = s.lng
@@ -163,7 +155,6 @@ class LocationHook(
         if (s.bearing >= 0f) {
             location.bearing = s.bearing
         } else if (location.hasBearing()) {
-            // No heading to report: drop the real one instead of leaking it.
             location.removeBearing()
         }
     }
@@ -177,6 +168,22 @@ class LocationHook(
     }
 
     private fun systemActive() = settings.isStarted && settings.isHookedSystem
+
+    private fun interceptLastKnown(method: Executable) = intercept(method) { chain ->
+        if (!systemActive()) chain.proceed()
+        else {
+            refresh(SYSTEM_REFRESH_MS)
+            spoofedLastKnown(LocationManager.GPS_PROVIDER)
+        }
+    }
+
+    private fun interceptLocationArg(method: Executable) = intercept(method) { chain ->
+        if (!systemActive()) chain.proceed()
+        else {
+            refresh(SYSTEM_REFRESH_MS)
+            chain.proceed(arrayOf<Any?>(spoofedFrom(chain.getArg(0) as Location?)))
+        }
+    }
 
     @SuppressLint("NewApi")
     fun hookSystemServer(classLoader: ClassLoader) {
@@ -200,13 +207,7 @@ class LocationHook(
             if (method.name == "getLastLocation" && method.returnType == Location::class.java &&
                 method.parameterTypes.firstOrNull() == LocationRequest::class.java
             ) {
-                intercept(method) { chain ->
-                    if (!systemActive()) chain.proceed()
-                    else {
-                        refresh(200)
-                        spoofedLastKnown(LocationManager.GPS_PROVIDER)
-                    }
-                }
+                interceptLastKnown(method)
             }
         }
 
@@ -221,13 +222,7 @@ class LocationHook(
         }
 
         val receiver = classLoader.loadClass(service.name + "\$Receiver")
-        intercept(receiver.getDeclaredMethod("callLocationChangedLocked", Location::class.java)) { chain ->
-            if (!systemActive()) chain.proceed()
-            else {
-                refresh(200)
-                chain.proceed(arrayOf<Any?>(spoofedFrom(chain.getArg(0) as Location?)))
-            }
-        }
+        interceptLocationArg(receiver.getDeclaredMethod("callLocationChangedLocked", Location::class.java))
     }
 
     private fun hookSystemServerModern(classLoader: ClassLoader) {
@@ -235,13 +230,7 @@ class LocationHook(
 
         for (method in service.declaredMethods) {
             if (method.name == "getLastLocation" && method.returnType == Location::class.java) {
-                intercept(method) { chain ->
-                    if (!systemActive()) chain.proceed()
-                    else {
-                        refresh(200)
-                        spoofedLastKnown(LocationManager.GPS_PROVIDER)
-                    }
-                }
+                interceptLastKnown(method)
             } else if (method.returnType == Void::class.java || method.returnType == Void.TYPE) {
                 if (method.name == "startGnssBatch" ||
                     method.name == "addGnssAntennaInfoListener" ||
@@ -254,13 +243,7 @@ class LocationHook(
         }
 
         try {
-            intercept(service.getDeclaredMethod("injectLocation", Location::class.java)) { chain ->
-                if (!systemActive()) chain.proceed()
-                else {
-                    refresh(200)
-                    chain.proceed(arrayOf<Any?>(spoofedFrom(chain.getArg(0) as Location?)))
-                }
-            }
+            interceptLocationArg(service.getDeclaredMethod("injectLocation", Location::class.java))
         } catch (e: Throwable) {
             module.log(Log.ERROR, TAG, "Failed to hook injectLocation", e)
         }
@@ -278,7 +261,7 @@ class LocationHook(
                 intercept(method) { chain ->
                     if (!systemActive()) chain.proceed()
                     else {
-                        refresh(200)
+                        refresh(SYSTEM_REFRESH_MS)
                         chain.proceed(arrayOf<Any?>(spoofResult(chain.getArg(0))))
                     }
                 }
@@ -303,7 +286,7 @@ class LocationHook(
 
     fun hookApp(packageName: String) {
         if (ignorePkg.contains(packageName)) return
-        val interval = 80L
+        val interval = APP_REFRESH_MS
 
         for (method in Location::class.java.declaredMethods) {
             when (method.name) {
@@ -348,7 +331,7 @@ class LocationHook(
                 refresh(interval)
                 if (settings.isStarted) {
                     val location = spoofedLastKnown(chain.getArg(0) as String)
-                    log("GS: lat: ${location.latitude}, lon: ${location.longitude}")
+                    log("Spoofing: lat ${location.latitude}, lon ${location.longitude}")
                     unsetMockFlag(location)
                     location
                 } else chain.proceed()

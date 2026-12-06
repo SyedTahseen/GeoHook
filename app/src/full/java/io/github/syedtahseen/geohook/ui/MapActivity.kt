@@ -1,13 +1,11 @@
 package io.github.syedtahseen.geohook.ui
 
-import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.Typeface
 import android.location.Location
 import android.location.LocationListener
@@ -15,7 +13,6 @@ import android.location.LocationManager
 import android.os.Looper
 import android.text.TextPaint
 import android.text.TextUtils
-import android.view.animation.LinearInterpolator
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.LocationSource
@@ -28,8 +25,6 @@ import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.CircleOptions
 import com.google.android.gms.maps.model.JointType
 import com.google.android.gms.maps.model.LatLng
-import com.google.android.gms.maps.model.LatLngBounds
-import com.google.android.gms.maps.model.MapStyleOptions
 import com.google.android.gms.maps.model.Marker
 import com.google.android.gms.maps.model.MarkerOptions
 import com.google.android.gms.maps.model.Polyline
@@ -37,42 +32,33 @@ import com.google.android.gms.maps.model.PolylineOptions
 import com.google.android.gms.maps.model.RoundCap
 import io.github.syedtahseen.geohook.R
 import io.github.syedtahseen.geohook.utils.MapPin
+import io.github.syedtahseen.geohook.utils.MapTypes
 import io.github.syedtahseen.geohook.utils.PrefManager
 import kotlin.math.max
 
-/**
- * The Google Maps flavor. It mirrors the FOSS (MapLibre) flavor feature for feature: the same selection pin and blue
- * circle with the accuracy ring, the same sliding circle during a route, the same route line with
- * grey alternatives, category pins and the six map looks.
- */
 class MapActivity : BaseMapActivity(), OnMapReadyCallback, GoogleMap.OnMapClickListener {
     private lateinit var mMap: GoogleMap
 
-    // Everything drawn is kept as plain state too, so it can be redrawn once the map is ready.
     private var dot: Marker? = null
     private var ring: Circle? = null
     private var selectedMarker: Marker? = null
     private var drawn: LatLng? = null
-    private var glide: ValueAnimator? = null
+    private val glide = MapGraphics.CircleGlide { latitude, longitude -> drawCircle(latitude, longitude) }
 
     private var routePoints: List<Pair<Double, Double>> = emptyList()
     private var routeCasing: Polyline? = null
     private var routeLine: Polyline? = null
-    private var alternates: List<List<Pair<Double, Double>>> = emptyList()
-    private val alternateLines = mutableListOf<Polyline>()
     private var pins: List<MapPin> = emptyList()
     private val pinMarkers = mutableListOf<Marker>()
 
-    private val blueDot: BitmapDescriptor by lazy { dotIcon(BLUE) }
+    private val blueDot: BitmapDescriptor by lazy { dotIcon(MapGraphics.BLUE) }
     private val selectPin: BitmapDescriptor by lazy { pinIcon() }
-
-    override val maxMapType: Int = MAP_TYPE_DARK
 
     private fun dp(value: Float): Float = value * resources.displayMetrics.density
 
     override fun renderCircle(pos: Pair<Double, Double>?, animate: Boolean) {
+        glide.cancel()
         if (pos == null) {
-            glide?.cancel()
             drawn = null
             hideCircle()
             return
@@ -80,24 +66,11 @@ class MapActivity : BaseMapActivity(), OnMapReadyCallback, GoogleMap.OnMapClickL
         val (latitude, longitude) = pos
         val from = drawn
         val to = LatLng(latitude, longitude)
-        glide?.cancel()
         if (!animate || from == null || !::mMap.isInitialized || distanceBetween(from, to) > 500f) {
             drawCircle(latitude, longitude)
             return
         }
-        // Route positions arrive once a second; slide between them instead of jumping.
-        glide = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 1000L
-            interpolator = LinearInterpolator()
-            addUpdateListener {
-                val f = it.animatedFraction.toDouble()
-                drawCircle(
-                    from.latitude + (latitude - from.latitude) * f,
-                    from.longitude + (longitude - from.longitude) * f,
-                )
-            }
-            start()
-        }
+        glide.slide(from.latitude, from.longitude, latitude, longitude)
     }
 
     private fun hideCircle() {
@@ -130,9 +103,6 @@ class MapActivity : BaseMapActivity(), OnMapReadyCallback, GoogleMap.OnMapClickL
         val here = LatLng(latitude, longitude)
         drawn = here
         if (!::mMap.isInitialized) return
-        // This runs every animation frame while a route moves. Only the position may change per
-        // frame: re-setting the icon, visibility or radius makes Google Maps rebuild the marker
-        // and the dot blinks.
         val marker = dot ?: mMap.addMarker(
             MarkerOptions().position(here).anchor(0.5f, 0.5f).icon(blueDot).zIndex(3f)
         ).also { dot = it }
@@ -168,34 +138,12 @@ class MapActivity : BaseMapActivity(), OnMapReadyCallback, GoogleMap.OnMapClickL
         if (!::mMap.isInitialized || routePoints.size < 2) return
         val latLngs = routePoints.map { LatLng(it.first, it.second) }
         routeCasing = mMap.addPolyline(styled(PolylineOptions().addAll(latLngs), Color.argb(230, 255, 255, 255), 8f, 2f))
-        routeLine = mMap.addPolyline(styled(PolylineOptions().addAll(latLngs), BLUE, 5f, 2.5f))
-    }
-
-    override fun showRouteAlternates(routes: List<List<Pair<Double, Double>>>) {
-        alternates = routes
-        drawAlternates()
-    }
-
-    private fun drawAlternates() {
-        alternateLines.forEach { it.remove() }
-        alternateLines.clear()
-        if (!::mMap.isInitialized) return
-        alternates.filter { it.size >= 2 }.forEach { line ->
-            val options = PolylineOptions().addAll(line.map { LatLng(it.first, it.second) })
-            alternateLines += mMap.addPolyline(styled(options, Color.argb(217, 138, 148, 166), 5f, 1f))
-        }
+        routeLine = mMap.addPolyline(styled(PolylineOptions().addAll(latLngs), MapGraphics.BLUE, 5f, 2.5f))
     }
 
     private fun styled(options: PolylineOptions, color: Int, widthDp: Float, z: Float): PolylineOptions =
         options.color(color).width(dp(widthDp)).zIndex(z)
             .startCap(RoundCap()).endCap(RoundCap()).jointType(JointType.ROUND)
-
-    override fun fitRoute(points: List<Pair<Double, Double>>) {
-        if (!::mMap.isInitialized || points.size < 2) return
-        val bounds = LatLngBounds.Builder().apply { points.forEach { include(LatLng(it.first, it.second)) } }.build()
-        val pad = resources.getDimensionPixelSize(R.dimen.ds_space_16) * 6
-        runCatching { mMap.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, pad)) }
-    }
 
     override fun showPlaceMarkers(pins: List<MapPin>) {
         this.pins = pins
@@ -221,9 +169,7 @@ class MapActivity : BaseMapActivity(), OnMapReadyCallback, GoogleMap.OnMapClickL
     }
 
     override fun initializeMap() {
-        // Light is a FOSS-only look. A saved Light choice falls back to Default here.
-        if (PrefManager.mapType == MAP_TYPE_LIGHT) PrefManager.mapType = 1
-        binding.chipDark.visibility = android.view.View.VISIBLE
+        if (PrefManager.mapType > MapTypes.HYBRID) PrefManager.mapType = MapTypes.DEFAULT
         val mapFragment = SupportMapFragment.newInstance()
         supportFragmentManager.beginTransaction()
             .replace(R.id.map, mapFragment)
@@ -246,6 +192,15 @@ class MapActivity : BaseMapActivity(), OnMapReadyCallback, GoogleMap.OnMapClickL
         placeMarker(lat, lon)
     }
 
+    override fun resetNorth() {
+        if (!::mMap.isInitialized) return
+        mMap.animateCamera(
+            CameraUpdateFactory.newCameraPosition(
+                CameraPosition.Builder(mMap.cameraPosition).bearing(0f).tilt(0f).build()
+            )
+        )
+    }
+
     override fun followMap(latitude: Double, longitude: Double) {
         if (!::mMap.isInitialized) return
         mMap.animateCamera(CameraUpdateFactory.newLatLng(LatLng(latitude, longitude)), 1000, null)
@@ -255,31 +210,32 @@ class MapActivity : BaseMapActivity(), OnMapReadyCallback, GoogleMap.OnMapClickL
         mMap = googleMap
         with(mMap) {
             if (hasLocationPermission()) enableMyLocation() else requestLocationPermission()
+            isTrafficEnabled = true
             uiSettings.isMyLocationButtonEnabled = false
             uiSettings.isZoomControlsEnabled = false
-            uiSettings.isCompassEnabled = true
+            uiSettings.isCompassEnabled = false
             setPadding(
                 0,
                 resources.getDimensionPixelSize(R.dimen.ds_map_inset_top),
                 0,
                 resources.getDimensionPixelSize(R.dimen.ds_map_inset_bottom),
             )
-            applyMapType(PrefManager.mapType.coerceIn(1, MAP_TYPE_DARK))
+            applyMapType(PrefManager.mapType.coerceIn(MapTypes.DEFAULT, MapTypes.HYBRID))
 
-            lat = viewModel.latitude
-            lon = viewModel.longitude
+            lat = PrefManager.latitude
+            lon = PrefManager.longitude
             placeMarker(lat, lon)
             animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(lat, lon), DEFAULT_ZOOM))
 
             setOnMapClickListener(this@MapActivity)
+            setOnCameraMoveListener { onMapBearingChanged(cameraPosition.bearing.toDouble()) }
+            setOnCameraIdleListener { onMapBearingChanged(cameraPosition.bearing.toDouble()) }
             setOnMarkerClickListener { marker ->
                 if (marker.tag == PIN_TAG) pickAt(marker.position)
                 true
             }
         }
-        // State that arrived before the map was ready.
         drawRoute()
-        drawAlternates()
         drawPins()
     }
 
@@ -321,52 +277,19 @@ class MapActivity : BaseMapActivity(), OnMapReadyCallback, GoogleMap.OnMapClickL
         selectPosition(target.latitude, target.longitude)
     }
 
-    /**
-     * 1 Default (the night look follows the phone), 2 Satellite, 3 Terrain, 4 Hybrid, 5 Light, 6 Dark.
-     * Styles only apply to the normal road map.
-     */
     override fun applyMapType(type: Int) {
         if (!::mMap.isInitialized) return
         mMap.mapType = when (type) {
-            MAP_TYPE_SATELLITE -> GoogleMap.MAP_TYPE_SATELLITE
-            MAP_TYPE_TERRAIN -> GoogleMap.MAP_TYPE_TERRAIN
-            MAP_TYPE_HYBRID -> GoogleMap.MAP_TYPE_HYBRID
+            MapTypes.SATELLITE -> GoogleMap.MAP_TYPE_SATELLITE
+            MapTypes.TERRAIN -> GoogleMap.MAP_TYPE_TERRAIN
+            MapTypes.HYBRID -> GoogleMap.MAP_TYPE_HYBRID
             else -> GoogleMap.MAP_TYPE_NORMAL
         }
-        val style = when {
-            type == MAP_TYPE_DARK -> R.raw.map_style_dark
-            type == 1 && isNightMode() -> R.raw.map_style_dark
-            else -> null
-        }
-        mMap.setMapStyle(style?.let { MapStyleOptions.loadRawResourceStyle(this, it) })
     }
 
-    /** Vela's pin, drawn the same way (red head, triangular tail, white centre dot) at Vela's 1.15 size. */
-    private fun pinIcon(): BitmapDescriptor {
-        val scale = 1.15f * resources.displayMetrics.density / 2.6f
-        val w = 60
-        val h = 80
-        val bmp = Bitmap.createBitmap((w * scale).toInt(), (h * scale).toInt(), Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bmp)
-        canvas.scale(scale, scale)
-        val cx = w / 2f
-        val headR = w * 0.38f
-        val headCy = headR + 4f
-        val red = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFEA4335.toInt() }
-        val white = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
-        val tail = Path().apply {
-            moveTo(cx - headR * 0.72f, headCy + headR * 0.70f)
-            lineTo(cx + headR * 0.72f, headCy + headR * 0.70f)
-            lineTo(cx, h - 3f)
-            close()
-        }
-        canvas.drawPath(tail, red)
-        canvas.drawCircle(cx, headCy, headR, red)
-        canvas.drawCircle(cx, headCy, headR * 0.40f, white)
-        return BitmapDescriptorFactory.fromBitmap(bmp)
-    }
+    private fun pinIcon(): BitmapDescriptor =
+        BitmapDescriptorFactory.fromBitmap(MapGraphics.selectionPin(1.15f * resources.displayMetrics.density / 2.6f))
 
-    /** A coloured dot with a white edge, the same pin the FOSS flavor draws. */
     private fun dotIcon(color: Int): BitmapDescriptor {
         val radius = dp(8f)
         val stroke = dp(3f)
@@ -382,7 +305,6 @@ class MapActivity : BaseMapActivity(), OnMapReadyCallback, GoogleMap.OnMapClickL
         return BitmapDescriptorFactory.fromBitmap(bitmap)
     }
 
-    /** A red dot with the place's name under it, as the FOSS flavor labels category results. */
     private fun labelIcon(name: String): Pair<BitmapDescriptor, Float> {
         val radius = dp(7f)
         val stroke = dp(2f)
@@ -404,7 +326,7 @@ class MapActivity : BaseMapActivity(), OnMapReadyCallback, GoogleMap.OnMapClickL
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.color = Color.WHITE
         canvas.drawCircle(cx, cy, radius + stroke / 2f, paint)
-        paint.color = PLACE_RED
+        paint.color = MapGraphics.PLACE_RED
         canvas.drawCircle(cx, cy, radius - stroke / 2f, paint)
         val baseline = dotArea + dp(2f) - metrics.ascent
         text.style = Paint.Style.STROKE
@@ -420,12 +342,5 @@ class MapActivity : BaseMapActivity(), OnMapReadyCallback, GoogleMap.OnMapClickL
     private companion object {
         const val DEFAULT_ZOOM = 12.0f
         const val PIN_TAG = "geohook-place"
-        const val MAP_TYPE_SATELLITE = 2
-        const val MAP_TYPE_TERRAIN = 3
-        const val MAP_TYPE_HYBRID = 4
-        const val MAP_TYPE_LIGHT = 5
-        const val MAP_TYPE_DARK = 6
-        val BLUE = Color.parseColor("#1A66FF")
-        val PLACE_RED = Color.parseColor("#EA4335")
     }
 }

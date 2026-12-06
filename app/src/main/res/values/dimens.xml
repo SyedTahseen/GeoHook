@@ -18,6 +18,8 @@
     <dimen name="ds_size_touch">48dp</dimen>
     <dimen name="ds_size_compact">40dp</dimen>
     <dimen name="ds_size_control">56dp</dimen>
+    <dimen name="ds_size_compass">44dp</dimen>
+    <dimen name="ds_compass_margin_end">22dp</dimen>
     <dimen name="ds_size_row">64dp</dimen>
     <dimen name="ds_size_button_min_width">64dp</dimen>
     <dimen name="ds_size_menu_min_width">200dp</dimen>

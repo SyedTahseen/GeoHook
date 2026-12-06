@@ -1,17 +1,13 @@
 package io.github.syedtahseen.geohook.utils
 
 import android.location.Location
+import io.github.syedtahseen.geohook.utils.Http.readBody
 import io.github.syedtahseen.geohook.utils.ext.formatDistance
 import org.json.JSONObject
 import timber.log.Timber
 import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 
-/**
- * Finds places of one category around a point on Overpass, OpenStreetMap's keyless query API
- * (the same source Vela's `OverpassPois` uses). Gives "pharmacy near me" with no Google.
- */
 object OverpassSearch {
     data class Place(val name: String, val detail: String, val lat: Double, val lon: Double, val meters: Double)
 
@@ -21,7 +17,6 @@ object OverpassSearch {
     )
     private val RADII_M = listOf(3000, 10000)
 
-    /** Blocking. Nearest first. Null when no server answered, empty when nothing matched. */
     fun search(category: PlaceCategories.Category, lat: Double, lon: Double, limit: Int = 12): List<Place>? {
         var answered = false
         for (radius in RADII_M) {
@@ -39,19 +34,15 @@ object OverpassSearch {
     }
 
     private fun fetch(query: String): String? {
+        val encoded = URLEncoder.encode(query, "UTF-8")
         for (endpoint in ENDPOINTS) {
-            val connection = URL("$endpoint?data=" + URLEncoder.encode(query, "UTF-8")).openConnection() as HttpURLConnection
             try {
-                connection.connectTimeout = 8000
-                connection.readTimeout = 20000
-                connection.setRequestProperty("User-Agent", "GeoHook")
-                if (connection.responseCode == HttpURLConnection.HTTP_OK) {
-                    return connection.inputStream.bufferedReader().use { it.readText() }
+                val body = Http.open("$endpoint?data=$encoded", connectTimeoutMs = 8000, readTimeoutMs = 20000) {
+                    if (it.responseCode == HttpURLConnection.HTTP_OK) it.readBody() else null
                 }
+                if (body != null) return body
             } catch (e: Exception) {
                 Timber.tag("Search").w(e, "Overpass failed at $endpoint")
-            } finally {
-                connection.disconnect()
             }
         }
         return null

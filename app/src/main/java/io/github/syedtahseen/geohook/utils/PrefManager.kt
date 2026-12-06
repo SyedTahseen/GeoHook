@@ -4,22 +4,19 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.appcompat.app.AppCompatDelegate
 import io.github.syedtahseen.geohook.BuildConfig
-import io.github.syedtahseen.geohook.gsApp
+import io.github.syedtahseen.geohook.appInstance
 import io.github.syedtahseen.geohook.utils.PrefKeys.ACCURACY
+import io.github.syedtahseen.geohook.utils.PrefKeys.BEARING
 import io.github.syedtahseen.geohook.utils.PrefKeys.DARK_THEME
 import io.github.syedtahseen.geohook.utils.PrefKeys.DEFAULT_ACCURACY
-import io.github.syedtahseen.geohook.utils.PrefKeys.DEFAULT_LAT
-import io.github.syedtahseen.geohook.utils.PrefKeys.DEFAULT_LNG
 import io.github.syedtahseen.geohook.utils.PrefKeys.HOOKED_SYSTEM
 import io.github.syedtahseen.geohook.utils.PrefKeys.JOYSTICK
-import io.github.syedtahseen.geohook.utils.PrefKeys.BEARING
 import io.github.syedtahseen.geohook.utils.PrefKeys.LATITUDE
 import io.github.syedtahseen.geohook.utils.PrefKeys.LATITUDE_D
-import io.github.syedtahseen.geohook.utils.PrefKeys.LONGITUDE_D
-import io.github.syedtahseen.geohook.utils.PrefKeys.NO_BEARING
-import io.github.syedtahseen.geohook.utils.PrefKeys.SPEED
 import io.github.syedtahseen.geohook.utils.PrefKeys.LONGITUDE
+import io.github.syedtahseen.geohook.utils.PrefKeys.LONGITUDE_D
 import io.github.syedtahseen.geohook.utils.PrefKeys.MAP_TYPE
+import io.github.syedtahseen.geohook.utils.PrefKeys.NO_BEARING
 import io.github.syedtahseen.geohook.utils.PrefKeys.RANDOM_POSITION
 import io.github.syedtahseen.geohook.utils.PrefKeys.ROUTE_END
 import io.github.syedtahseen.geohook.utils.PrefKeys.ROUTE_LOOP
@@ -27,8 +24,11 @@ import io.github.syedtahseen.geohook.utils.PrefKeys.ROUTE_MODE
 import io.github.syedtahseen.geohook.utils.PrefKeys.ROUTE_ROADS
 import io.github.syedtahseen.geohook.utils.PrefKeys.ROUTE_SPEED
 import io.github.syedtahseen.geohook.utils.PrefKeys.ROUTE_START
+import io.github.syedtahseen.geohook.utils.PrefKeys.SPEED
 import io.github.syedtahseen.geohook.utils.PrefKeys.START
 import io.github.syedtahseen.geohook.utils.PrefKeys.UPDATE_CHECK
+import io.github.syedtahseen.geohook.utils.ext.readLatitude
+import io.github.syedtahseen.geohook.utils.ext.readLongitude
 import org.json.JSONObject
 
 object PrefManager {
@@ -43,7 +43,7 @@ object PrefManager {
     }
 
     private val pref: SharedPreferences by lazy {
-        gsApp.getSharedPreferences("${BuildConfig.APPLICATION_ID}_prefs", Context.MODE_PRIVATE).also {
+        appInstance.getSharedPreferences("${BuildConfig.APPLICATION_ID}_prefs", Context.MODE_PRIVATE).also {
             it.registerOnSharedPreferenceChangeListener(syncListener)
         }
     }
@@ -65,12 +65,10 @@ object PrefManager {
         get() = pref.getBoolean(START, false)
 
     val latitude: Double
-        get() = pref.getString(LATITUDE_D, null)?.toDoubleOrNull()
-            ?: pref.getFloat(LATITUDE, DEFAULT_LAT).toDouble()
+        get() = pref.readLatitude()
 
     val longitude: Double
-        get() = pref.getString(LONGITUDE_D, null)?.toDoubleOrNull()
-            ?: pref.getFloat(LONGITUDE, DEFAULT_LNG).toDouble()
+        get() = pref.readLongitude()
 
     var isSystemHooked: Boolean
         get() = pref.getBoolean(HOOKED_SYSTEM, false)
@@ -85,7 +83,7 @@ object PrefManager {
         set(value) = pref.edit().putString(ACCURACY, value).apply()
 
     var mapType: Int
-        get() = pref.getInt(MAP_TYPE, 1)
+        get() = pref.getInt(MAP_TYPE, MapTypes.DEFAULT)
         set(value) = pref.edit().putInt(MAP_TYPE, value).apply()
 
     var darkTheme: Int
@@ -154,15 +152,10 @@ object PrefManager {
         if (o.has(ROUTE_LOOP)) routeLoop = o.getBoolean(ROUTE_LOOP)
     }
 
-    /** Marks the fake position as standing still, without moving it. */
     fun clearMotion() {
         pref.edit().putFloat(SPEED, 0f).putFloat(BEARING, NO_BEARING).apply()
     }
 
-    /**
-     * Sets the fake position. [speedMps] and [bearingDeg] describe how it is moving; leave them at
-     * their defaults for a position that is standing still (no heading is reported then).
-     */
     fun update(
         start: Boolean,
         la: Double,

@@ -8,7 +8,9 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import io.github.syedtahseen.geohook.R
 
-class NotificationsChannel {
+object NotificationsChannel {
+    private const val LOCATION_CHANNEL = "set.location"
+    private const val LOCATION_NOTIFICATION_ID = 123
 
     private fun createChannelIfNeeded(
         context: Context,
@@ -37,19 +39,14 @@ class NotificationsChannel {
         return NotificationCompat.Builder(context, channelId).apply { options(this) }.build()
     }
 
-    fun showNotification(context: Context, options: (NotificationCompat.Builder) -> Unit): Notification {
+    fun showNotification(context: Context, options: (NotificationCompat.Builder) -> Unit) {
         val notification = createNotification(context, options = options)
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        notificationManager.notify(123, notification)
-        return notification
+        notificationManager.notify(LOCATION_NOTIFICATION_ID, notification)
     }
 
-    fun cancelAllNotifications(context: Context) {
+    fun cancelNotification(context: Context) {
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        notificationManager.cancelAll()
-    }
-
-    private companion object {
-        const val LOCATION_CHANNEL = "set.location"
+        notificationManager.cancel(LOCATION_NOTIFICATION_ID)
     }
 }

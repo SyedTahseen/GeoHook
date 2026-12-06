@@ -2,10 +2,6 @@ package io.github.syedtahseen.geohook.utils
 
 import java.util.Locale
 
-/**
- * Turns a search such as "pharmacy near me" into an OpenStreetMap tag filter, in the spirit of
- * Vela's QueryIntent. English only; anything that is not a known category goes to Photon as before.
- */
 object PlaceCategories {
     data class Category(val label: String, val filters: List<String>)
 

@@ -7,19 +7,6 @@ import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
 
-/**
- * Repaints OpenFreeMap's Liberty style with the Google Maps colours, light or night. The colours
- * come from Vela Maps (GPL-3.0, `VelaMapView.applyLight` / `applyDark`), which sampled them from
- * the Google Maps app. Only colours, building zooms and clutter hiding are ported.
- *
- * Intentionally NOT ported from Vela (GeoHook does not add these layers to the style, so painting
- * them would be a no-op today, but would silently break if the layers were added later):
- *  - `vela-wetland`, `vela-plaza`, `vela-commercial`, `vela-pitch` — custom fill twins
- *  - `vela-trails`, `vela-bikeroutes` — custom line overlays
- *  - Hillshade tuning (`hillshadeExaggeration`, shadow/highlight colours per theme)
- *  - Road widening, POI icons, transit overlays
- * If any of these layers are ever added to GeoHook's style, add matching paint calls here.
- */
 object GoogleLook {
     private class Dark(
         val land: String, val water: String, val green: String, val pitch: String,
@@ -52,7 +39,6 @@ object GoogleLook {
     private val GREENS = setOf("park", "landcover_grass", "landcover_wood", "landuse_pitch", "landuse_track")
     private val ROAD_NAMES = listOf("highway-name-path", "highway-name-minor", "highway-name-major")
 
-    // Liberty draws these as dashes or hatching that Google does not.
     private val CLUTTER = listOf(
         "road_path_pedestrian", "bridge_path_pedestrian", "bridge_path_pedestrian_casing", "tunnel_path_pedestrian",
         "park_outline",
@@ -61,12 +47,10 @@ object GoogleLook {
         "tunnel_major_rail_hatching", "tunnel_transit_rail_hatching",
     )
 
-    /** Call from the style-loaded callback of a Liberty style. Never throws. */
     fun apply(style: Style, dark: Boolean) {
         runCatching {
             if (dark) paintDark(style, NIGHT) else paintLight(style)
             CLUTTER.forEach { style.getLayer(it)?.setProperties(PropertyFactory.visibility(Property.NONE)) }
-            // Street names in bold, as Google draws them.
             ROAD_NAMES.forEach {
                 style.getLayer(it)?.setProperties(PropertyFactory.textFont(arrayOf("Noto Sans Bold")))
             }
@@ -84,14 +68,12 @@ object GoogleLook {
         style.getLayer("building")?.setProperties(
             PropertyFactory.fillColor("#e8e9ed"), PropertyFactory.fillOutlineColor("#d6d9e6"),
         )
-        // Google shows footprints only when zoomed in close.
         style.getLayer("building")?.setMinZoom(16f)
         style.getLayer("building")?.setMaxZoom(24f)
         style.getLayer("building-3d")?.setProperties(
             PropertyFactory.fillExtrusionColor("#e8e9ed"), PropertyFactory.fillExtrusionOpacity(1f),
         )
         style.getLayer("building-3d")?.setMinZoom(17f)
-        // Neutralise Liberty's tan landuse blobs into the land.
         style.layers.forEach { layer ->
             if (layer is FillLayer && layer.id !in GREENS &&
                 (layer.id.startsWith("landuse") || layer.id.startsWith("landcover"))

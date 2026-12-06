@@ -1,27 +1,15 @@
 package io.github.syedtahseen.geohook.utils
 
+import io.github.syedtahseen.geohook.utils.Http.readBody
 import org.json.JSONArray
 import org.json.JSONObject
 import timber.log.Timber
 import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 
-/**
- * Google Maps' own search-as-you-type answer, keyless: the request the maps web page fires on
- * every keystroke. Ported from Vela (SuggestParser, GoogleMapsDataSource.suggest, GoogleSession).
- * It is the same autocomplete the Google app shows, so it knows addresses and businesses that
- * OpenStreetMap-based geocoders do not.
- *
- * The endpoint is undocumented: it can change or stop answering without notice. Every failure
- * returns null/empty so callers fall back to [PhotonGeocoder].
- */
 object GoogleSuggest {
-    /** Turn the whole thing off without touching the callers. */
-    const val ENABLED = true
-
     private const val USER_AGENT =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
             "(KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
@@ -36,12 +24,12 @@ object GoogleSuggest {
     private const val DEFAULT_SPAN_M = 20_000.0
     private const val ADDRESS_SPAN_M = 40_000.0
     private const val PLACE_KIND = 0
+    private const val DEFAULT_LAT = 37.7749
+    private const val DEFAULT_LON = -122.4194
 
     private val FEATURE_ID = Regex("^0x[0-9a-f]+:0x[0-9a-f]+$")
     private val ech = AtomicInteger()
 
-    // Consent cookies pre-seeded so EU requests are not redirected to a consent wall, plus
-    // whatever google.com sets on the warm-up request.
     private val cookies = LinkedHashMap<String, String>().apply {
         put("SOCS", "CAESHAgBEhIaAB")
         put("CONSENT", "YES+")
@@ -49,13 +37,7 @@ object GoogleSuggest {
 
     @Volatile private var warmed = false
 
-    /**
-     * Blocking; call off the main thread. Places Google suggests around ([nearLat], [nearLon]),
-     * best first. Null when the request failed or the answer could not be read, an empty list
-     * when Google had nothing.
-     */
     fun suggest(query: String, nearLat: Double?, nearLon: Double?, addressLike: Boolean = false): List<PhotonGeocoder.Hit>? {
-        if (!ENABLED) return null
         val hasNear = nearLat != null && nearLon != null && !(nearLat == 0.0 && nearLon == 0.0)
         val atLat = if (hasNear) nearLat!! else DEFAULT_LAT
         val atLon = if (hasNear) nearLon!! else DEFAULT_LON
@@ -78,9 +60,6 @@ object GoogleSuggest {
         }
     }
 
-    private const val DEFAULT_LAT = 37.7749
-    private const val DEFAULT_LON = -122.4194
-
     private fun jitter(meters: Double): String =
         (meters * (1 + (Math.random() - 0.5) * 0.004)).toString()
 
@@ -96,7 +75,6 @@ object GoogleSuggest {
             val name = pair.substringBefore('=').trim()
             val value = pair.substringAfter('=', "")
             if (name.isEmpty()) return@forEach
-            // Do not let Google downgrade the pre-seeded consent to a pending value.
             if (name == "CONSENT" && !value.startsWith("YES")) return@forEach
             synchronized(cookies) { cookies[name] = value }
         }
@@ -108,24 +86,20 @@ object GoogleSuggest {
         return if (base == tag) "$tag;q=0.9" else "$tag,$base;q=0.9"
     }
 
-    /** One visit to the maps page so google.com sets its session cookies, as a browser's first load does. */
     private fun warmUp() {
         if (warmed) return
-        warmed = true // like Vela, a failed warm-up is not retried on every keystroke
-        val connection = URL(WARM_URL).openConnection() as HttpURLConnection
+        warmed = true
         try {
-            connection.connectTimeout = 6000
-            connection.readTimeout = 8000
-            applyHeaders(connection, referer = null, dest = "document", mode = "navigate", site = "none",
-                accept = "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8")
-            connection.responseCode
-            storeCookies(connection)
-            val buffer = ByteArray(8192)
-            connection.inputStream.use { while (it.read(buffer) >= 0) { /* drain */ } }
+            Http.open(WARM_URL) { connection ->
+                applyHeaders(connection, referer = null, dest = "document", mode = "navigate", site = "none",
+                    accept = "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8")
+                connection.responseCode
+                storeCookies(connection)
+                val buffer = ByteArray(8192)
+                connection.inputStream.use { while (it.read(buffer) >= 0) { } }
+            }
         } catch (e: Exception) {
             Timber.tag("Search").w(e, "Google warm-up failed")
-        } finally {
-            connection.disconnect()
         }
     }
 
@@ -155,30 +129,17 @@ object GoogleSuggest {
     }
 
     private fun get(url: String): String? {
-        val connection = URL(url).openConnection() as HttpURLConnection
-        return try {
-            connection.connectTimeout = 6000
-            connection.readTimeout = 8000
+        return Http.open(url) { connection ->
             applyHeaders(connection, MAPS_REFERER, dest = "empty", mode = "cors", site = "same-origin", accept = "*/*")
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
                 Timber.tag("Search").w("Google suggest HTTP %d", connection.responseCode)
-                warmed = false // the session may have gone stale; warm again next time
+                warmed = false
                 return null
             }
             storeCookies(connection)
-            connection.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            connection.disconnect()
+            connection.readBody()
         }
     }
-
-    // ---- Response parsing (positional; see Vela's SuggestParser for the layout) ----------------
-    //
-    // The body is {"c":0,"d":")]}'\n<json>"} followed by a comment-style tail. <json> is
-    //   [[query, [suggestion...]], ...]
-    // and each suggestion is a row whose content block holds: 0: [title], 1: [primary],
-    // 2: [secondary], 3: kind (0 place/address, 2 search, 3 chain), 11: [_, _, lat, lng],
-    // 13: [[featureId, title, _, [_, _, lat, lng]]].
 
     internal fun parse(body: String): List<PhotonGeocoder.Hit>? {
         val payload = unwrap(body) ?: return null
@@ -197,8 +158,6 @@ object GoogleSuggest {
             val lng = block.at(11, 3).num() ?: block.at(13, 0, 3, 3).num()
             val fid = block.at(13, 0, 0).str()?.takeIf { FEATURE_ID.matches(it) }
             val kind = block.at(3).num()?.toInt()
-            // No location, or a search/chain row without a feature id, is a bare query ("Starbucks"
-            // + "See locations"), not a place: GeoHook has nothing to jump to, so it is skipped.
             if (lat == null || lng == null || (fid == null && kind != null && kind != PLACE_KIND)) continue
             hits += PhotonGeocoder.Hit(primary, secondary?.takeIf { it != primary }.orEmpty(), lat, lng)
         }
@@ -212,7 +171,6 @@ object GoogleSuggest {
         return s
     }
 
-    /** The `d` string out of the first JSON object only: the app's request also gets a second object after the tail. */
     internal fun unwrap(body: String): String? {
         val end = firstObjectEnd(body) ?: return null
         return try { JSONObject(stripGuard(body.substring(0, end + 1))).optString("d").takeIf { it.isNotEmpty() } } catch (e: Exception) { null }
@@ -239,7 +197,6 @@ object GoogleSuggest {
         return null
     }
 
-    /** Null-safe positional walk: any wrong or missing step yields null instead of throwing. */
     private fun Any?.at(vararg path: Int): Any? {
         var cur: Any? = this
         for (i in path) {

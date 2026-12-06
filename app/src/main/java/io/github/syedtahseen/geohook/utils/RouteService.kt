@@ -128,8 +128,6 @@ class RouteService : Service() {
             val now = System.nanoTime()
             val dt = (now - last) / 1e9
             last = now
-            // Speed follows the precomputed profile (pulling away, slowing for bends, braking at
-            // the end) with a small smoothed wobble, so it changes the way a real trip does.
             noise = (noise * 0.9 + rand.nextGaussian() * 0.005).coerceIn(-0.04, 0.04)
             val speed = profile.at(travelled) * (1.0 + noise)
             travelled += direction * speed * dt
@@ -161,7 +159,6 @@ class RouteService : Service() {
         PrefManager.update(start = true, la = p.lat, ln = p.lon, speedMps = speedMps, bearingDeg = bearingDeg)
     }
 
-    /** Speed along the path in m/s, sampled every [GRID_M] metres. */
     private class Profile(val speeds: DoubleArray) {
         fun at(d: Double): Double {
             val x = (d / GRID_M).coerceIn(0.0, (speeds.size - 1).toDouble())
@@ -175,7 +172,6 @@ class RouteService : Service() {
         val total = cumulative.last()
         val n = ceil(total / GRID_M).toInt() + 1
         val v = DoubleArray(n) { cruise }
-        // Bends cap the speed: the heading change over a short window either side of each point.
         for (i in 0 until n) {
             val d = i * GRID_M
             if (d - TURN_WINDOW_M < 0.0 || d + TURN_WINDOW_M > total) continue
@@ -203,7 +199,6 @@ class RouteService : Service() {
         else -> 3.0
     }
 
-    /** Heading of travel at distance [d], clockwise from north; [previous] if the path is too short to tell. */
     private fun bearingAt(path: List<Point>, cumulative: DoubleArray, d: Double, direction: Int, previous: Double): Double {
         val total = cumulative.last()
         val from = pointAt(path, cumulative, (d - direction * LOOK_M).coerceIn(0.0, total))
@@ -241,14 +236,10 @@ class RouteService : Service() {
         return result[0].toDouble()
     }
 
-    private fun fetchRoute(a: Point, b: Point, mode: TravelMode): List<Point>? {
-        val from = a.lat to a.lon
-        val to = b.lat to b.lon
-        // The route picked in the preview, else the fastest one.
-        val option = RoutePlanner.takeChosen(RoutePlanner.key(from, to, mode))
-            ?: RoutePlanner.fetch(from, to, mode).firstOrNull()
-        return option?.points?.map { Point(it.first, it.second) }
-    }
+    private fun fetchRoute(a: Point, b: Point, mode: TravelMode): List<Point>? =
+        RoutePlanner.fetch(a.lat to a.lon, b.lat to b.lon, mode)
+            .takeIf { it.isNotEmpty() }
+            ?.map { Point(it.first, it.second) }
 
     private fun toast(res: Int) {
         Handler(Looper.getMainLooper()).post { applicationContext.showToast(getString(res)) }
@@ -261,7 +252,7 @@ class RouteService : Service() {
             Intent(this, RouteService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val notification = NotificationsChannel().createNotification(
+        val notification = NotificationsChannel.createNotification(
             this,
             channelId = CHANNEL_ID,
             channelName = getString(R.string.route_channel),
@@ -295,7 +286,6 @@ class RouteService : Service() {
         private const val NOTIFICATION_ID = 124
         private const val TICK_MS = 1000L
 
-        // Speed profile, in the spirit of Vela's DemoTrace.
         private const val GRID_M = 5.0
         private const val ACCEL_MPS2 = 1.8
         private const val BRAKE_MPS2 = 2.2
@@ -308,7 +298,6 @@ class RouteService : Service() {
 
         private val _path = MutableStateFlow<List<Pair<Double, Double>>>(emptyList())
 
-        /** The line the current route follows as (latitude, longitude) pairs; empty when none. */
         val path: StateFlow<List<Pair<Double, Double>>> = _path.asStateFlow()
 
         @Volatile

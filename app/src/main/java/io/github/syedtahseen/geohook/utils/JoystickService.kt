@@ -37,20 +37,16 @@ class JoystickService : Service() {
         joystick.setOnTouchListener { _, event ->
             if (event.action == MotionEvent.ACTION_UP || event.action == MotionEvent.ACTION_CANCEL) {
                 lastMoveNanos = 0L
-                // Let go: stay where we are, but no longer moving.
                 PrefManager.update(PrefManager.isStarted, PrefManager.latitude, PrefManager.longitude)
             }
             false
         }
         joystick.setOnMoveListener { angle, strength, _ ->
             val now = System.nanoTime()
-            // Real elapsed time, so the speed does not depend on how often the view reports.
             val dt = if (lastMoveNanos == 0L) 0.0 else ((now - lastMoveNanos) / 1e9).coerceAtMost(0.5)
             lastMoveNanos = now
             if (strength < DEADZONE) return@setOnMoveListener
 
-            // The view reports the angle counter-clockwise from east; a compass heading is
-            // clockwise from north.
             val radians = Math.toRadians(angle.toDouble())
             val speed = strength / 100.0 * MAX_SPEED_MPS
             val metres = speed * dt

@@ -4,10 +4,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLDecoder
 
-/**
- * Pulls a position out of something pasted into the search box: a `geo:` URI or a Google Maps
- * link, including the short share links. Pure string work except [resolve], which follows redirects.
- */
 object MapLinkParser {
     private const val NUM = "[-+]?\\d{1,3}(?:\\.\\d+)?"
     private val URL_REGEX = Regex("(?i)(?:https?://|geo:)\\S+")
@@ -19,36 +15,30 @@ object MapLinkParser {
     private val PARAM_KEYS = listOf("q", "ll", "query", "destination", "daddr", "center", "sll", "continue")
     private val SHORT_HOSTS = setOf("maps.app.goo.gl", "goo.gl")
 
-    /** The first link or `geo:` URI in [text], without trailing punctuation. */
     fun extractUrl(text: String): String? =
         URL_REGEX.find(text)?.value?.trimEnd('.', ',', ')', ';', '>')
 
     fun looksLikeLink(text: String): Boolean = extractUrl(text.trim()) != null
 
-    /** The coordinates a link carries directly, or null (a short link, or a link with only a name). */
     fun parse(text: String, depth: Int = 0): Pair<Double, Double>? {
         val url = extractUrl(text) ?: return null
         GEO.find(url)?.let { m ->
             val p = pair(m.groupValues[1], m.groupValues[2])
-            // geo:0,0?q=lat,lng is how apps send a pin with a label.
             if (p != null && !(p.first == 0.0 && p.second == 0.0)) return p
             param(url, "q")?.let { v -> PAIR.find(v.trim())?.let { pair(it.groupValues[1], it.groupValues[2]) } }
                 ?.let { return it }
             return p
         }
-        // The place's own coordinates beat the map's centre ("@").
         PLACE_DATA.find(url)?.let { m -> pair(m.groupValues[1], m.groupValues[2])?.let { return it } }
         VIEWPORT.find(url)?.let { m -> pair(m.groupValues[1], m.groupValues[2])?.let { return it } }
         for (key in PARAM_KEYS) {
             val value = param(url, key)?.trim() ?: continue
             PAIR.find(value)?.let { m -> pair(m.groupValues[1], m.groupValues[2])?.let { return it } }
-            // Consent pages wrap the real link in "continue=".
             if (key == "continue" && depth < 2) parse(value, depth + 1)?.let { return it }
         }
         return null
     }
 
-    /** A place name taken from a `/maps/place/Name/` path, for a link that has no coordinates. */
     fun placeName(text: String): String? {
         val url = extractUrl(text) ?: return null
         val raw = PLACE_NAME.find(url)?.groupValues?.get(1) ?: return null
@@ -61,7 +51,6 @@ object MapLinkParser {
         return host in SHORT_HOSTS
     }
 
-    /** Follows a short link's redirects (no cookies, no body) and returns the last address. Blocking. */
     fun resolve(text: String): String? {
         var current = extractUrl(text) ?: return null
         repeat(6) {

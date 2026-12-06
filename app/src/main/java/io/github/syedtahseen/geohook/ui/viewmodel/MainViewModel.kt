@@ -52,11 +52,6 @@ class MainViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
-    val latitude = PrefManager.latitude
-    val longitude = PrefManager.longitude
-    val isStarted = PrefManager.isStarted
-    val mapType = PrefManager.mapType
-
     val allFavList: StateFlow<List<Favorite>> = favoriteRepository.allFavorites
         .catch { e -> Timber.e(e, "Failed to load saved places") }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

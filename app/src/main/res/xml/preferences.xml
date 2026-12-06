@@ -17,7 +17,7 @@
             android:summary="@string/check_update_summary"
             android:icon="@drawable/ic_update"
             android:widgetLayout="@layout/preference_switch_widget"
-            android:key="update_disabled"
+            android:key="update_check_enabled"
             android:defaultValue="false" />
 
         <Preference

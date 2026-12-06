@@ -29,10 +29,6 @@ object RemotePrefs {
     private val handler = Handler(Looper.getMainLooper())
     private val syncRunnable = Runnable { pushNow() }
 
-    /**
-     * A single update writes several keys and the preference listener fires once per key, so the
-     * work is posted once per burst instead of once per key.
-     */
     fun sync() {
         handler.removeCallbacks(syncRunnable)
         handler.post(syncRunnable)
