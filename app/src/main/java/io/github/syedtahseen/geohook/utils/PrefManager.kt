@@ -12,7 +12,12 @@ import io.github.syedtahseen.geohook.utils.PrefKeys.DEFAULT_LAT
 import io.github.syedtahseen.geohook.utils.PrefKeys.DEFAULT_LNG
 import io.github.syedtahseen.geohook.utils.PrefKeys.HOOKED_SYSTEM
 import io.github.syedtahseen.geohook.utils.PrefKeys.JOYSTICK
+import io.github.syedtahseen.geohook.utils.PrefKeys.BEARING
 import io.github.syedtahseen.geohook.utils.PrefKeys.LATITUDE
+import io.github.syedtahseen.geohook.utils.PrefKeys.LATITUDE_D
+import io.github.syedtahseen.geohook.utils.PrefKeys.LONGITUDE_D
+import io.github.syedtahseen.geohook.utils.PrefKeys.NO_BEARING
+import io.github.syedtahseen.geohook.utils.PrefKeys.SPEED
 import io.github.syedtahseen.geohook.utils.PrefKeys.LONGITUDE
 import io.github.syedtahseen.geohook.utils.PrefKeys.MAP_TYPE
 import io.github.syedtahseen.geohook.utils.PrefKeys.RANDOM_POSITION
@@ -29,7 +34,8 @@ import org.json.JSONObject
 object PrefManager {
 
     private val syncedKeys = setOf(
-        START, LATITUDE, LONGITUDE, HOOKED_SYSTEM, RANDOM_POSITION, ACCURACY
+        START, LATITUDE, LONGITUDE, LATITUDE_D, LONGITUDE_D, SPEED, BEARING,
+        HOOKED_SYSTEM, RANDOM_POSITION, ACCURACY
     )
 
     private val syncListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -44,8 +50,12 @@ object PrefManager {
 
     fun syncSnapshot(): Map<String, Any?> = mapOf(
         START to isStarted,
-        LATITUDE to pref.getFloat(LATITUDE, DEFAULT_LAT),
-        LONGITUDE to pref.getFloat(LONGITUDE, DEFAULT_LNG),
+        LATITUDE_D to latitude.toString(),
+        LONGITUDE_D to longitude.toString(),
+        LATITUDE to latitude.toFloat(),
+        LONGITUDE to longitude.toFloat(),
+        SPEED to pref.getFloat(SPEED, 0f),
+        BEARING to pref.getFloat(BEARING, NO_BEARING),
         HOOKED_SYSTEM to isSystemHooked,
         RANDOM_POSITION to isRandomPosition,
         ACCURACY to accuracy,
@@ -55,10 +65,12 @@ object PrefManager {
         get() = pref.getBoolean(START, false)
 
     val latitude: Double
-        get() = pref.getFloat(LATITUDE, DEFAULT_LAT).toDouble()
+        get() = pref.getString(LATITUDE_D, null)?.toDoubleOrNull()
+            ?: pref.getFloat(LATITUDE, DEFAULT_LAT).toDouble()
 
     val longitude: Double
-        get() = pref.getFloat(LONGITUDE, DEFAULT_LNG).toDouble()
+        get() = pref.getString(LONGITUDE_D, null)?.toDoubleOrNull()
+            ?: pref.getFloat(LONGITUDE, DEFAULT_LNG).toDouble()
 
     var isSystemHooked: Boolean
         get() = pref.getBoolean(HOOKED_SYSTEM, false)
@@ -142,10 +154,29 @@ object PrefManager {
         if (o.has(ROUTE_LOOP)) routeLoop = o.getBoolean(ROUTE_LOOP)
     }
 
-    fun update(start: Boolean, la: Double, ln: Double) {
+    /** Marks the fake position as standing still, without moving it. */
+    fun clearMotion() {
+        pref.edit().putFloat(SPEED, 0f).putFloat(BEARING, NO_BEARING).apply()
+    }
+
+    /**
+     * Sets the fake position. [speedMps] and [bearingDeg] describe how it is moving; leave them at
+     * their defaults for a position that is standing still (no heading is reported then).
+     */
+    fun update(
+        start: Boolean,
+        la: Double,
+        ln: Double,
+        speedMps: Float = 0f,
+        bearingDeg: Float = NO_BEARING,
+    ) {
         pref.edit()
+            .putString(LATITUDE_D, la.toString())
+            .putString(LONGITUDE_D, ln.toString())
             .putFloat(LATITUDE, la.toFloat())
             .putFloat(LONGITUDE, ln.toFloat())
+            .putFloat(SPEED, speedMps)
+            .putFloat(BEARING, bearingDeg)
             .putBoolean(START, start)
             .apply()
     }

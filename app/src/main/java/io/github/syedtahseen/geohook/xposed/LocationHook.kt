@@ -5,47 +5,97 @@ import android.location.Location
 import android.location.LocationManager
 import android.location.LocationRequest
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedModule
 import io.github.syedtahseen.geohook.BuildConfig
+import io.github.syedtahseen.geohook.utils.PrefKeys
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import java.lang.reflect.Executable
 import java.util.Random
 import java.util.function.Function
-import kotlin.math.PI
 import kotlin.math.cos
 
 class LocationHook(
     private val module: XposedModule,
     private val settings: Xshare
 ) {
-    private var newlat: Double = 45.0000
-    private var newlng: Double = 0.0000
-    private var accuracy: Float = 0.0f
-    private val rand: Random = Random()
+    /**
+     * Everything one spoofed fix needs, built in one go and published as a unit so a caller never
+     * sees a latitude from one update and a longitude from the next. [bearing] is negative when the
+     * position is standing still and has no heading.
+     */
+    private class Snapshot(
+        val lat: Double,
+        val lng: Double,
+        val accuracy: Float,
+        val speed: Float,
+        val bearing: Float,
+    )
+
+    @Volatile
+    private var snap = Snapshot(45.0, 0.0, 0f, 0f, PrefKeys.NO_BEARING)
+
+    @Volatile
     private var mLastUpdated: Long = 0
+    private val rand: Random = Random()
     private val ignorePkg = listOf("com.android.location.fused", BuildConfig.APPLICATION_ID)
+
+    // Random drift is a slow random walk (metres north/east of the chosen spot), not a fresh
+    // random offset per call, so the position wanders like a real receiver instead of teleporting.
+    private val driftLock = Any()
+    private var driftNorth = 0.0
+    private var driftEast = 0.0
+    private var lastDriftStep = 0L
 
     private companion object {
         const val TAG = "GeoHook"
         const val EARTH = 6378137.0
+        const val DRIFT_STEP_MS = 1000L
+        const val DRIFT_DECAY = 0.92
+        const val DRIFT_SIGMA_M = 0.9
+        const val DRIFT_MAX_M = 8.0
+        const val DEFAULT_ACCURACY_M = 10f
+        const val SPEED_ACCURACY_MPS = 0.5f
+        const val BEARING_ACCURACY_DEG = 5f
+        const val VERTICAL_ACCURACY_M = 5f
     }
 
     private fun log(msg: String) = module.log(Log.INFO, TAG, msg)
 
+    private fun stepDrift(nowMs: Long) = synchronized(driftLock) {
+        if (nowMs - lastDriftStep < DRIFT_STEP_MS) return@synchronized
+        lastDriftStep = nowMs
+        driftNorth = (driftNorth * DRIFT_DECAY + rand.nextGaussian() * DRIFT_SIGMA_M)
+            .coerceIn(-DRIFT_MAX_M, DRIFT_MAX_M)
+        driftEast = (driftEast * DRIFT_DECAY + rand.nextGaussian() * DRIFT_SIGMA_M)
+            .coerceIn(-DRIFT_MAX_M, DRIFT_MAX_M)
+    }
+
     private fun updateLocation() {
         try {
-            mLastUpdated = System.currentTimeMillis()
-            val x = (rand.nextInt(50) - 15).toDouble()
-            val y = (rand.nextInt(50) - 15).toDouble()
-            val dlat = x / EARTH
-            val dlng = y / (EARTH * cos(PI * settings.latitude / 180.0))
-            newlat =
-                if (settings.isRandomPosition) settings.latitude + (dlat * 180.0 / PI) else settings.latitude
-            newlng =
-                if (settings.isRandomPosition) settings.longitude + (dlng * 180.0 / PI) else settings.longitude
-            accuracy = settings.accuracy!!.toFloat()
+            val nowMs = System.currentTimeMillis()
+            mLastUpdated = nowMs
+            val baseLat = settings.latitude
+            val baseLng = settings.longitude
+            var lat = baseLat
+            var lng = baseLng
+            if (settings.isRandomPosition) {
+                stepDrift(nowMs)
+                val (north, east) = synchronized(driftLock) { driftNorth to driftEast }
+                lat += Math.toDegrees(north / EARTH)
+                lng += Math.toDegrees(east / (EARTH * cos(Math.toRadians(baseLat))))
+            }
+            val speed = settings.speedMps.coerceAtLeast(0f)
+            val bearing = settings.bearingDeg
+            snap = Snapshot(
+                lat = lat,
+                lng = lng,
+                accuracy = settings.accuracy?.toFloatOrNull() ?: DEFAULT_ACCURACY_M,
+                speed = speed,
+                bearing = if (bearing >= 0f) bearing % 360f else PrefKeys.NO_BEARING,
+            )
         } catch (e: Exception) {
             module.log(Log.ERROR, TAG, "Failed to read settings", e)
         }
@@ -63,51 +113,59 @@ class LocationHook(
         }
     }
 
-    private fun spoofedFrom(origin: Location?): Location {
-        val location: Location
-        if (origin == null) {
-            location = Location(LocationManager.GPS_PROVIDER)
-            location.time = System.currentTimeMillis() - 300
-        } else {
-            location = Location(origin.provider)
-            location.time = origin.time
-            location.accuracy = accuracy
-            location.bearing = origin.bearing
-            location.bearingAccuracyDegrees = origin.bearingAccuracyDegrees
-            location.elapsedRealtimeNanos = origin.elapsedRealtimeNanos
-            location.verticalAccuracyMeters = origin.verticalAccuracyMeters
-        }
-        location.latitude = newlat
-        location.longitude = newlng
+    /** Writes the snapshot's position and motion onto a fresh [Location]. */
+    private fun fill(location: Location, s: Snapshot) {
+        location.latitude = s.lat
+        location.longitude = s.lng
+        location.accuracy = s.accuracy
         location.altitude = 0.0
-        location.speed = 0F
-        location.speedAccuracyMetersPerSecond = 0F
+        location.verticalAccuracyMeters = VERTICAL_ACCURACY_M
+        location.speed = s.speed
+        location.speedAccuracyMetersPerSecond = SPEED_ACCURACY_MPS
+        if (s.bearing >= 0f) {
+            location.bearing = s.bearing
+            location.bearingAccuracyDegrees = BEARING_ACCURACY_DEG
+        }
+    }
+
+    private fun spoofedFrom(origin: Location?): Location {
+        val s = snap
+        val location = Location(origin?.provider ?: LocationManager.GPS_PROVIDER)
+        // Keep the real fix's clock when it has one; a fix with no elapsed-realtime stamp looks
+        // arbitrarily old to apps that check how fresh a location is.
+        location.time = origin?.time?.takeIf { it > 0 } ?: (System.currentTimeMillis() - 300)
+        location.elapsedRealtimeNanos =
+            origin?.elapsedRealtimeNanos?.takeIf { it > 0 } ?: SystemClock.elapsedRealtimeNanos()
+        fill(location, s)
         log("GS: lat: ${location.latitude}, lon: ${location.longitude}")
         unsetMockFlag(location)
         return location
     }
 
-    private fun spoofedLastKnown(provider: String, withAccuracy: Boolean): Location {
+    private fun spoofedLastKnown(provider: String): Location {
+        val s = snap
         val location = Location(provider)
         location.time = System.currentTimeMillis() - 300
-        location.latitude = newlat
-        location.longitude = newlng
-        location.altitude = 0.0
-        location.speed = 0F
-        if (withAccuracy) location.accuracy = accuracy
-        location.speedAccuracyMetersPerSecond = 0F
+        location.elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos() - 300_000_000L
+        fill(location, s)
         return location
     }
 
     private fun rewriteInPlace(location: Location) {
         refresh(80)
-        location.latitude = newlat
-        location.longitude = newlng
-        if (location.hasAccuracy()) location.accuracy = accuracy
+        val s = snap
+        location.latitude = s.lat
+        location.longitude = s.lng
+        if (location.hasAccuracy()) location.accuracy = s.accuracy
         if (location.hasAltitude()) location.altitude = 0.0
-        if (location.hasSpeed()) location.speed = 0f
-        if (location.hasSpeedAccuracy()) location.speedAccuracyMetersPerSecond = 0f
-        if (location.hasBearing()) location.bearing = 0f
+        location.speed = s.speed
+        if (location.hasSpeedAccuracy()) location.speedAccuracyMetersPerSecond = SPEED_ACCURACY_MPS
+        if (s.bearing >= 0f) {
+            location.bearing = s.bearing
+        } else if (location.hasBearing()) {
+            // No heading to report: drop the real one instead of leaking it.
+            location.removeBearing()
+        }
     }
 
     private inline fun intercept(target: Executable, crossinline body: (XposedInterface.Chain) -> Any?) {
@@ -146,7 +204,7 @@ class LocationHook(
                     if (!systemActive()) chain.proceed()
                     else {
                         refresh(200)
-                        spoofedLastKnown(LocationManager.GPS_PROVIDER, true)
+                        spoofedLastKnown(LocationManager.GPS_PROVIDER)
                     }
                 }
             }
@@ -181,7 +239,7 @@ class LocationHook(
                     if (!systemActive()) chain.proceed()
                     else {
                         refresh(200)
-                        spoofedLastKnown(LocationManager.GPS_PROVIDER, true)
+                        spoofedLastKnown(LocationManager.GPS_PROVIDER)
                     }
                 }
             } else if (method.returnType == Void::class.java || method.returnType == Void.TYPE) {
@@ -251,27 +309,29 @@ class LocationHook(
             when (method.name) {
                 "getLatitude" -> intercept(method) { chain ->
                     refresh(interval)
-                    if (settings.isStarted) newlat else chain.proceed()
+                    if (settings.isStarted) snap.lat else chain.proceed()
                 }
                 "getLongitude" -> intercept(method) { chain ->
                     refresh(interval)
-                    if (settings.isStarted) newlng else chain.proceed()
+                    if (settings.isStarted) snap.lng else chain.proceed()
                 }
                 "getAccuracy" -> intercept(method) { chain ->
                     refresh(interval)
-                    if (settings.isStarted) accuracy else chain.proceed()
+                    if (settings.isStarted) snap.accuracy else chain.proceed()
                 }
                 "getAltitude" -> intercept(method) { chain ->
                     if (settings.isStarted) 0.0 else chain.proceed()
                 }
                 "getSpeed" -> intercept(method) { chain ->
-                    if (settings.isStarted) 0f else chain.proceed()
+                    refresh(interval)
+                    if (settings.isStarted) snap.speed else chain.proceed()
                 }
                 "getSpeedAccuracyMetersPerSecond" -> intercept(method) { chain ->
-                    if (settings.isStarted) 0f else chain.proceed()
+                    if (settings.isStarted) SPEED_ACCURACY_MPS else chain.proceed()
                 }
                 "getBearing" -> intercept(method) { chain ->
-                    if (settings.isStarted) 0f else chain.proceed()
+                    refresh(interval)
+                    if (settings.isStarted) snap.bearing.coerceAtLeast(0f) else chain.proceed()
                 }
             }
         }
@@ -287,7 +347,7 @@ class LocationHook(
             ) { chain ->
                 refresh(interval)
                 if (settings.isStarted) {
-                    val location = spoofedLastKnown(chain.getArg(0) as String, false)
+                    val location = spoofedLastKnown(chain.getArg(0) as String)
                     log("GS: lat: ${location.latitude}, lon: ${location.longitude}")
                     unsetMockFlag(location)
                     location

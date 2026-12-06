@@ -71,6 +71,20 @@
                         style="@style/Widget.DS.Chip"
                         android:drawableStart="@drawable/ic_chip_hybrid"
                         android:text="@string/map_type_hybrid" />
+
+                    <TextView
+                        android:id="@+id/chipLight"
+                        style="@style/Widget.DS.Chip"
+                        android:drawableStart="@drawable/ic_chip_default"
+                        android:text="@string/map_type_light"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/chipDark"
+                        style="@style/Widget.DS.Chip"
+                        android:drawableStart="@drawable/ic_chip_default"
+                        android:text="@string/map_type_dark"
+                        android:visibility="gone" />
                 </LinearLayout>
             </HorizontalScrollView>
 
@@ -474,9 +488,16 @@
                     android:text="@string/route_loop" />
 
                 <com.google.android.material.button.MaterialButton
+                    android:id="@+id/routePreview"
+                    style="@style/Widget.DS.Button.Tonal"
+                    android:layout_width="match_parent"
+                    android:layout_marginTop="@dimen/ds_space_24"
+                    android:text="@string/route_preview" />
+
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/routeToggle"
                     style="@style/Widget.DS.Button.Filled"
-                    android:layout_marginTop="@dimen/ds_space_24"
+                    android:layout_marginTop="@dimen/ds_space_12"
                     android:text="@string/route_begin"
                     app:icon="@drawable/ic_play" />
             </LinearLayout>

@@ -21,6 +21,7 @@ class JoystickService : Service() {
 
     private var wm: WindowManager? = null
     private var joystickContainerView: View? = null
+    private var lastMoveNanos = 0L
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate() {
@@ -34,17 +35,35 @@ class JoystickService : Service() {
 
         val joystick = container.findViewById<JoystickView>(R.id.joystickView_right)
         joystick.setOnTouchListener { _, event ->
-            if (event.action == MotionEvent.ACTION_UP) {
-                updateLocation(PrefManager.latitude, PrefManager.longitude)
+            if (event.action == MotionEvent.ACTION_UP || event.action == MotionEvent.ACTION_CANCEL) {
+                lastMoveNanos = 0L
+                // Let go: stay where we are, but no longer moving.
+                PrefManager.update(PrefManager.isStarted, PrefManager.latitude, PrefManager.longitude)
             }
             false
         }
         joystick.setOnMoveListener { angle, strength, _ ->
+            val now = System.nanoTime()
+            // Real elapsed time, so the speed does not depend on how often the view reports.
+            val dt = if (lastMoveNanos == 0L) 0.0 else ((now - lastMoveNanos) / 1e9).coerceAtMost(0.5)
+            lastMoveNanos = now
+            if (strength < DEADZONE) return@setOnMoveListener
+
+            // The view reports the angle counter-clockwise from east; a compass heading is
+            // clockwise from north.
             val radians = Math.toRadians(angle.toDouble())
-            val step = strength / 30
-            updateLocation(
-                lat = PrefManager.latitude + sin(radians) / 100000.0 * step,
-                lon = PrefManager.longitude + cos(radians) / 100000.0 * step,
+            val speed = strength / 100.0 * MAX_SPEED_MPS
+            val metres = speed * dt
+            val lat = PrefManager.latitude
+            val dLat = Math.toDegrees(metres * sin(radians) / EARTH_RADIUS_M)
+            val dLon = Math.toDegrees(metres * cos(radians) / (EARTH_RADIUS_M * cos(Math.toRadians(lat))))
+            val bearing = ((90.0 - angle + 360.0) % 360.0).toFloat()
+            PrefManager.update(
+                start = PrefManager.isStarted,
+                la = lat + dLat,
+                ln = PrefManager.longitude + dLon,
+                speedMps = speed.toFloat(),
+                bearingDeg = bearing,
             )
         }
 
@@ -68,11 +87,11 @@ class JoystickService : Service() {
         joystickContainerView = null
     }
 
-    private fun updateLocation(lat: Double, lon: Double) {
-        PrefManager.update(start = PrefManager.isStarted, la = lat, ln = lon)
-    }
-
     companion object {
+        private const val MAX_SPEED_MPS = 8.0
+        private const val DEADZONE = 5
+        private const val EARTH_RADIUS_M = 6378137.0
+
         @Volatile
         var running = false
             private set

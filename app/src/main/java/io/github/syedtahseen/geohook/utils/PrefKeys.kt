@@ -5,6 +5,17 @@ object PrefKeys {
     const val START = "start"
     const val LATITUDE = "latitude"
     const val LONGITUDE = "longitude"
+
+    // Full-precision copies. A Float holds about 1 m near 40 degrees, which swallows small joystick
+    // and route steps, so the exact values are kept as strings. The Float keys above are still
+    // written for older builds and are only read when these are missing.
+    const val LATITUDE_D = "latitude_d"
+    const val LONGITUDE_D = "longitude_d"
+
+    // Motion of the fake position, so apps see a speed and heading that match how it moves.
+    const val SPEED = "speed_mps"
+    const val BEARING = "bearing_deg"
+    const val NO_BEARING = -1f
     const val HOOKED_SYSTEM = "system_hooked"
     const val RANDOM_POSITION = "random_position"
     const val ACCURACY = "accuracy_level"

@@ -26,12 +26,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import org.json.JSONObject
-import timber.log.Timber
-import java.net.HttpURLConnection
-import java.net.URL
+import kotlinx.coroutines.withContext
 import java.util.Random
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 enum class RouteStatus { IDLE, LOADING, MOVING, FINISHED }
 
@@ -78,6 +82,8 @@ class RouteService : Service() {
 
     override fun onDestroy() {
         running = false
+        PrefManager.clearMotion()
+        _path.value = emptyList()
         if (_state.value.status != RouteStatus.FINISHED) _state.value = RouteState()
         scope.cancel()
         super.onDestroy()
@@ -92,33 +98,40 @@ class RouteService : Service() {
         mode: TravelMode
     ) {
         val targetKmh = speedMps * 3.6
-        val roadPath = if (followRoads) fetchRoute(start, end, mode) else null
+        val roadPath = if (followRoads) withContext(Dispatchers.IO) { fetchRoute(start, end, mode) } else null
         if (followRoads && roadPath == null) toast(R.string.route_fallback)
         val straight = roadPath == null
         val path = roadPath ?: listOf(start, end)
+        _path.value = path.map { it.lat to it.lon }
 
         val cumulative = DoubleArray(path.size)
         for (i in 1 until path.size) cumulative[i] = cumulative[i - 1] + distance(path[i - 1], path[i])
         val total = cumulative.last()
 
         if (total < 1.0) {
-            push(end)
+            push(end, 0f, PrefKeys.NO_BEARING)
             _state.value = RouteState(RouteStatus.FINISHED, targetKmh = targetKmh, lat = end.lat, lon = end.lon)
             stopSelf()
             return
         }
 
+        val profile = buildProfile(path, cumulative, speedMps)
         var travelled = 0.0
         var direction = 1
+        var bearing = bearingAt(path, cumulative, 0.0, 1, 0.0)
+        var noise = 0.0
         var last = System.nanoTime()
-        push(path.first())
+        push(path.first(), 0f, bearing.toFloat())
 
         while (scope.isActive) {
             delay(TICK_MS)
             val now = System.nanoTime()
             val dt = (now - last) / 1e9
             last = now
-            val speed = speedMps * (0.92 + rand.nextDouble() * 0.16)
+            // Speed follows the precomputed profile (pulling away, slowing for bends, braking at
+            // the end) with a small smoothed wobble, so it changes the way a real trip does.
+            noise = (noise * 0.9 + rand.nextGaussian() * 0.005).coerceIn(-0.04, 0.04)
+            val speed = profile.at(travelled) * (1.0 + noise)
             travelled += direction * speed * dt
 
             var finished = false
@@ -130,10 +143,12 @@ class RouteService : Service() {
                 direction = 1
             }
             val position = pointAt(path, cumulative, travelled)
-            push(position)
+            bearing = bearingAt(path, cumulative, travelled, direction, bearing)
+            val reported = if (finished) 0.0 else speed
+            push(position, reported.toFloat(), bearing.toFloat())
             _state.value = RouteState(
                 if (finished) RouteStatus.FINISHED else RouteStatus.MOVING,
-                total, travelled, if (finished) 0.0 else speed * 3.6, targetKmh,
+                total, travelled, reported * 3.6, targetKmh,
                 position.lat, position.lon, direction > 0, straight
             )
             if (finished) break
@@ -141,14 +156,78 @@ class RouteService : Service() {
         stopSelf()
     }
 
-    private fun push(p: Point) {
+    private fun push(p: Point, speedMps: Float, bearingDeg: Float) {
         if (!running) return
-        PrefManager.update(start = true, la = p.lat, ln = p.lon)
+        PrefManager.update(start = true, la = p.lat, ln = p.lon, speedMps = speedMps, bearingDeg = bearingDeg)
+    }
+
+    /** Speed along the path in m/s, sampled every [GRID_M] metres. */
+    private class Profile(val speeds: DoubleArray) {
+        fun at(d: Double): Double {
+            val x = (d / GRID_M).coerceIn(0.0, (speeds.size - 1).toDouble())
+            val i = x.toInt()
+            if (i >= speeds.size - 1) return speeds.last()
+            return speeds[i] + (speeds[i + 1] - speeds[i]) * (x - i)
+        }
+    }
+
+    private fun buildProfile(path: List<Point>, cumulative: DoubleArray, cruise: Double): Profile {
+        val total = cumulative.last()
+        val n = ceil(total / GRID_M).toInt() + 1
+        val v = DoubleArray(n) { cruise }
+        // Bends cap the speed: the heading change over a short window either side of each point.
+        for (i in 0 until n) {
+            val d = i * GRID_M
+            if (d - TURN_WINDOW_M < 0.0 || d + TURN_WINDOW_M > total) continue
+            val here = pointAt(path, cumulative, d)
+            val before = pointAt(path, cumulative, d - TURN_WINDOW_M)
+            val after = pointAt(path, cumulative, d + TURN_WINDOW_M)
+            if (distance(before, here) < 1.0 || distance(here, after) < 1.0) continue
+            var turn = abs(bearing(here, after) - bearing(before, here))
+            if (turn > 180.0) turn = 360.0 - turn
+            v[i] = min(v[i], turnSpeed(turn))
+        }
+        val crawl = min(CRAWL_MPS, cruise)
+        v[0] = crawl
+        v[n - 1] = crawl
+        for (i in n - 2 downTo 0) v[i] = min(v[i], sqrt(v[i + 1] * v[i + 1] + 2 * BRAKE_MPS2 * GRID_M))
+        for (i in 1 until n) v[i] = min(v[i], sqrt(v[i - 1] * v[i - 1] + 2 * ACCEL_MPS2 * GRID_M))
+        return Profile(v)
+    }
+
+    private fun turnSpeed(deg: Double): Double = when {
+        deg < 18.0 -> Double.MAX_VALUE
+        deg < 40.0 -> 13.0
+        deg < 70.0 -> 8.0
+        deg < 120.0 -> 5.0
+        else -> 3.0
+    }
+
+    /** Heading of travel at distance [d], clockwise from north; [previous] if the path is too short to tell. */
+    private fun bearingAt(path: List<Point>, cumulative: DoubleArray, d: Double, direction: Int, previous: Double): Double {
+        val total = cumulative.last()
+        val from = pointAt(path, cumulative, (d - direction * LOOK_M).coerceIn(0.0, total))
+        val to = pointAt(path, cumulative, (d + direction * LOOK_M).coerceIn(0.0, total))
+        return if (distance(from, to) < 0.5) previous else bearing(from, to)
+    }
+
+    private fun bearing(a: Point, b: Point): Double {
+        val lat1 = Math.toRadians(a.lat)
+        val lat2 = Math.toRadians(b.lat)
+        val dLon = Math.toRadians(b.lon - a.lon)
+        val y = sin(dLon) * cos(lat2)
+        val x = cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(dLon)
+        return (Math.toDegrees(atan2(y, x)) + 360.0) % 360.0
     }
 
     private fun pointAt(path: List<Point>, cumulative: DoubleArray, d: Double): Point {
-        var i = 1
-        while (i < cumulative.size - 1 && cumulative[i] < d) i++
+        var lo = 1
+        var hi = cumulative.size - 1
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            if (cumulative[mid] < d) lo = mid + 1 else hi = mid
+        }
+        val i = lo
         val segment = cumulative[i] - cumulative[i - 1]
         val t = if (segment <= 0.0) 0.0 else ((d - cumulative[i - 1]) / segment).coerceIn(0.0, 1.0)
         val a = path[i - 1]
@@ -163,41 +242,12 @@ class RouteService : Service() {
     }
 
     private fun fetchRoute(a: Point, b: Point, mode: TravelMode): List<Point>? {
-        val query = "${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=geojson"
-        val urls = mutableListOf("https://routing.openstreetmap.de/${mode.routingProfile}/route/v1/driving/$query")
-        if (mode == TravelMode.CAR) urls += "https://router.project-osrm.org/route/v1/driving/$query"
-        for (address in urls) {
-            val result = try {
-                requestRoute(address)
-            } catch (e: Exception) {
-                Timber.w(e, "Route lookup failed for $address")
-                null
-            }
-            if (result != null) return result
-        }
-        return null
-    }
-
-    private fun requestRoute(address: String): List<Point>? {
-        val connection = URL(address).openConnection() as HttpURLConnection
-        try {
-            connection.connectTimeout = 8000
-            connection.readTimeout = 12000
-            connection.setRequestProperty("User-Agent", "GeoHook")
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) return null
-            val body = connection.inputStream.bufferedReader().use { it.readText() }
-            val root = JSONObject(body)
-            if (root.optString("code") != "Ok") return null
-            val coordinates = root.getJSONArray("routes").getJSONObject(0)
-                .getJSONObject("geometry").getJSONArray("coordinates")
-            if (coordinates.length() < 2) return null
-            return List(coordinates.length()) {
-                val c = coordinates.getJSONArray(it)
-                Point(c.getDouble(1), c.getDouble(0))
-            }
-        } finally {
-            connection.disconnect()
-        }
+        val from = a.lat to a.lon
+        val to = b.lat to b.lon
+        // The route picked in the preview, else the fastest one.
+        val option = RoutePlanner.takeChosen(RoutePlanner.key(from, to, mode))
+            ?: RoutePlanner.fetch(from, to, mode).firstOrNull()
+        return option?.points?.map { Point(it.first, it.second) }
     }
 
     private fun toast(res: Int) {
@@ -245,8 +295,21 @@ class RouteService : Service() {
         private const val NOTIFICATION_ID = 124
         private const val TICK_MS = 1000L
 
+        // Speed profile, in the spirit of Vela's DemoTrace.
+        private const val GRID_M = 5.0
+        private const val ACCEL_MPS2 = 1.8
+        private const val BRAKE_MPS2 = 2.2
+        private const val CRAWL_MPS = 1.0
+        private const val TURN_WINDOW_M = 12.0
+        private const val LOOK_M = 6.0
+
         private val _state = MutableStateFlow(RouteState())
         val state: StateFlow<RouteState> = _state.asStateFlow()
+
+        private val _path = MutableStateFlow<List<Pair<Double, Double>>>(emptyList())
+
+        /** The line the current route follows as (latitude, longitude) pairs; empty when none. */
+        val path: StateFlow<List<Pair<Double, Double>>> = _path.asStateFlow()
 
         @Volatile
         var running = false

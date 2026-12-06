@@ -62,6 +62,14 @@ import io.github.syedtahseen.geohook.ui.design.dsShow
 import io.github.syedtahseen.geohook.ui.viewmodel.MainViewModel
 import io.github.syedtahseen.geohook.update.UpdateChecker
 import io.github.syedtahseen.geohook.utils.JoystickService
+import io.github.syedtahseen.geohook.utils.MapLinkParser
+import io.github.syedtahseen.geohook.utils.MapPin
+import io.github.syedtahseen.geohook.utils.OverpassSearch
+import io.github.syedtahseen.geohook.utils.PlaceCategories
+import io.github.syedtahseen.geohook.utils.RoutePlanner
+import io.github.syedtahseen.geohook.utils.GoogleSuggest
+import io.github.syedtahseen.geohook.utils.NominatimGeocoder
+import io.github.syedtahseen.geohook.utils.PhotonGeocoder
 import io.github.syedtahseen.geohook.utils.NotificationsChannel
 import io.github.syedtahseen.geohook.utils.PrefManager
 import io.github.syedtahseen.geohook.utils.RouteService
@@ -102,17 +110,87 @@ abstract class BaseMapActivity : AppCompatActivity() {
         LocationServices.getFusedLocationProviderClient(this)
     }
 
-    protected abstract fun isMarkerHidden(): Boolean
     protected abstract fun initializeMap()
 
     protected abstract fun moveMapToNewLocation()
 
     protected abstract fun followMap(latitude: Double, longitude: Double)
 
-    protected abstract fun placeMarker(latitude: Double, longitude: Double)
+    /** Draws the pin for the tapped spot at [pos] (latitude, longitude), or removes it when null. */
+    protected abstract fun renderSelected(pos: Pair<Double, Double>?)
 
-    protected abstract fun clearMarker()
+    /**
+     * Draws the blue active-location circle with its accuracy ring at [pos], or removes it when
+     * null. With [animate] the flavor may slide from where the circle was drawn last.
+     */
+    protected abstract fun renderCircle(pos: Pair<Double, Double>?, animate: Boolean)
+
     protected open fun applyMapType(type: Int) {}
+
+    /** The highest map type this flavor offers (the FOSS build adds Light and Dark). */
+    protected open val maxMapType: Int = 4
+
+    /** Draws the line the running route follows, or removes it when [points] is empty. */
+    protected open fun showRoutePath(points: List<Pair<Double, Double>>) {}
+
+    // What the map shows. [selectedPos] is the tapped spot (a pin); [circlePos] is where GeoHook
+    // is spoofing (the blue circle). The two decisions live here once, the flavors only draw.
+    private var selectedPos: Pair<Double, Double>? = null
+    private var circlePos: Pair<Double, Double>? = null
+
+    protected fun isMarkerHidden(): Boolean = selectedPos == null && circlePos == null
+
+    /** Shows [latitude], [longitude] as the circle when it is the active location, else as a pin. */
+    protected fun placeMarker(latitude: Double, longitude: Double) {
+        val here = latitude to longitude
+        if (isApplied(latitude, longitude)) {
+            selectedPos = null
+            circlePos = here
+        } else {
+            selectedPos = here
+            circlePos = if (PrefManager.isStarted) PrefManager.latitude to PrefManager.longitude else null
+        }
+        redrawMarkers()
+    }
+
+    /** Moves the circle to a new spot during a route; maps may animate it. */
+    protected fun glideMarker(latitude: Double, longitude: Double) {
+        selectedPos = null
+        circlePos = latitude to longitude
+        renderSelected(null)
+        renderCircle(circlePos, animate = true)
+    }
+
+    protected fun clearMarker() {
+        selectedPos = null
+        circlePos = null
+        redrawMarkers()
+    }
+
+    /** Draws the current state again, e.g. after a map style reload dropped the overlays. */
+    protected fun redrawMarkers() {
+        renderSelected(selectedPos)
+        renderCircle(circlePos, animate = false)
+    }
+
+    /** Is the spoofed location set to exactly this spot? Compared to about a centimetre. */
+    private fun isApplied(latitude: Double, longitude: Double): Boolean =
+        PrefManager.isStarted &&
+            abs(PrefManager.latitude - latitude) < APPLIED_EPSILON &&
+            abs(PrefManager.longitude - longitude) < APPLIED_EPSILON
+
+    /** The accuracy GeoHook reports, in metres, drawn as the ring round the circle. */
+    protected fun accuracyMeters(): Double =
+        PrefManager.accuracy?.toFloatOrNull()?.toDouble()?.coerceAtLeast(1.0) ?: 10.0
+
+    /** Draws category search results as pins; an empty list removes them. */
+    protected open fun showPlaceMarkers(pins: List<MapPin>) {}
+
+    /** Draws the routes not picked in the preview in grey; an empty list removes them. */
+    protected open fun showRouteAlternates(routes: List<List<Pair<Double, Double>>>) {}
+
+    /** Frames [points] on the map. */
+    protected open fun fitRoute(points: List<Pair<Double, Double>>) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -247,11 +325,86 @@ abstract class BaseMapActivity : AppCompatActivity() {
 
         binding.routeToggle.dsPressable()
         binding.routeToggle.setOnClickListener { toggleRoute() }
+        binding.routePreview.dsPressable()
+        binding.routePreview.setOnClickListener { previewRoutes() }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                RouteService.state.collect { renderRoute(it) }
+                launch { RouteService.state.collect { renderRoute(it) } }
+                launch { RouteService.path.collect { showRoutePath(it) } }
             }
         }
+    }
+
+    private var previewJob: Job? = null
+
+    /** Fetches the routes between the two fields, draws them and lets the user pick one. */
+    private fun previewRoutes() {
+        if (RouteService.running) {
+            showToast(getString(R.string.route_preview_busy))
+            return
+        }
+        val start = parseCoordinates(binding.routeStart.text.toString().trim())
+        val end = parseCoordinates(binding.routeEnd.text.toString().trim())
+        if (start == null || end == null) {
+            showToast(getString(R.string.route_invalid))
+            return
+        }
+        if (!isNetworkConnected()) {
+            showToast(getString(R.string.no_internet))
+            return
+        }
+        val mode = selectedMode()
+        val speedKmh = binding.routeSpeed.text.toString().trim().toDoubleOrNull()?.takeIf { it > 0.0 }
+        previewJob?.cancel()
+        binding.routePreview.isEnabled = false
+        previewJob = lifecycleScope.launch {
+            val options = withContext(Dispatchers.IO) { RoutePlanner.fetch(start, end, mode) }
+            binding.routePreview.isEnabled = true
+            if (options.isEmpty()) {
+                showToast(getString(R.string.route_preview_failed))
+                return@launch
+            }
+            showRouteOptions(start, end, mode, options, speedKmh)
+        }
+    }
+
+    private fun showRouteOptions(
+        start: Pair<Double, Double>,
+        end: Pair<Double, Double>,
+        mode: TravelMode,
+        options: List<RoutePlanner.Option>,
+        speedKmh: Double?,
+    ) {
+        var selected = 0
+        fun draw() {
+            showRoutePath(options[selected].points)
+            showRouteAlternates(options.filterIndexed { i, _ -> i != selected }.map { it.points })
+        }
+        fun clear() {
+            showRoutePath(emptyList())
+            showRouteAlternates(emptyList())
+        }
+        draw()
+        fitRoute(options[0].points)
+        val labels = options.mapIndexed { i, o ->
+            // The trip runs at the speed set in the panel, not at the router's own road speeds.
+            val seconds = if (speedKmh != null) o.meters / (speedKmh / 3.6) else o.seconds
+            getString(R.string.route_option, i + 1, formatDuration(seconds), formatDistance(o.meters))
+        }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.route_preview_title)
+            .setSingleChoiceItems(labels, 0) { _, which ->
+                selected = which
+                draw()
+            }
+            .setPositiveButton(R.string.route_use) { _, _ ->
+                RoutePlanner.remember(RoutePlanner.key(start, end, mode), options[selected])
+                showRouteAlternates(emptyList())
+                showToast(getString(R.string.route_chosen))
+            }
+            .setNegativeButton(android.R.string.cancel) { _, _ -> clear() }
+            .setOnCancelListener { clear() }
+            .show()
     }
 
     private fun toggleRoute() {
@@ -283,7 +436,9 @@ abstract class BaseMapActivity : AppCompatActivity() {
 
     private fun startPicking(target: EditText, message: Int) {
         pickTarget = target
-        pickTapped = false
+        // A pin or circle that is already on the map counts as a choice, so Confirm works
+        // right away; tapping the map just moves it.
+        pickTapped = !isMarkerHidden()
         binding.pickText.setText(message)
         binding.pickBar.dsShow()
         binding.bottomNav.selectedItemId = R.id.nav_explore
@@ -312,7 +467,7 @@ abstract class BaseMapActivity : AppCompatActivity() {
         if (state.status != RouteStatus.MOVING && state.status != RouteStatus.FINISHED) return
         lat = state.lat
         lon = state.lon
-        placeMarker(lat, lon)
+        glideMarker(lat, lon)
         followMap(lat, lon)
     }
 
@@ -367,18 +522,19 @@ abstract class BaseMapActivity : AppCompatActivity() {
     }
 
     private fun search(input: String) {
-        val coordinates = parseCoordinates(input)
-        if (coordinates == null && !isNetworkConnected()) {
+        // Coordinates and links that already carry them need no network.
+        val direct = parseCoordinates(input) ?: MapLinkParser.parse(input)
+        if (direct == null && !isNetworkConnected()) {
             showToast(getString(R.string.no_internet))
             return
         }
         lifecycleScope.launch {
             val progress = binding.search.searchProgress
             progress.visibility = View.VISIBLE
-            val result = if (coordinates != null) {
-                SearchResult.Found(coordinates.first, coordinates.second)
-            } else {
-                geocodeSearch(input)
+            val result = when {
+                direct != null -> SearchResult.Found(direct.first, direct.second)
+                MapLinkParser.looksLikeLink(input) -> resolveLink(input)
+                else -> geocodeSearch(input)
             }
             progress.visibility = View.GONE
             when (result) {
@@ -393,12 +549,42 @@ abstract class BaseMapActivity : AppCompatActivity() {
         }
     }
 
+    private suspend fun resolveLink(input: String): SearchResult {
+        if (MapLinkParser.isShortLink(input)) {
+            val finalUrl = withContext(Dispatchers.IO) { MapLinkParser.resolve(input) }
+            MapLinkParser.parse(finalUrl.orEmpty())?.let { return SearchResult.Found(it.first, it.second) }
+            MapLinkParser.placeName(finalUrl.orEmpty())?.let { return geocodeSearch(it) }
+            return SearchResult.Failed(getString(R.string.address_not_found))
+        }
+        // A link with a place name but no coordinates: look the name up.
+        val name = MapLinkParser.placeName(input) ?: return SearchResult.Failed(getString(R.string.address_not_found))
+        return geocodeSearch(name)
+    }
+
     private suspend fun geocodeSearch(address: String): SearchResult = withContext(Dispatchers.IO) {
+        // "pharmacy near me": the nearest match around the map centre, from OpenStreetMap.
+        PlaceCategories.match(address)?.let { category ->
+            OverpassSearch.search(category, lat, lon)?.firstOrNull()?.let {
+                return@withContext SearchResult.Found(it.lat, it.lon)
+            }
+        }
+        GoogleSuggest.suggest(address, lat, lon, PhotonGeocoder.looksLikeAddress(address))?.firstOrNull()?.let {
+            return@withContext SearchResult.Found(it.lat, it.lon)
+        }
+        var hits: List<PhotonGeocoder.Hit>? = if (PhotonGeocoder.looksLikeAddress(address)) PhotonGeocoder.search(address, lat, lon, 1, hardBox = true) else null
+        hits?.firstOrNull()?.let { return@withContext SearchResult.Found(it.lat, it.lon) }
+        hits = PhotonGeocoder.search(address, lat, lon, 1)
+        hits?.firstOrNull()?.let { return@withContext SearchResult.Found(it.lat, it.lon) }
+        // Photon found nothing: OpenStreetMap's Nominatim is better at exact house numbers.
+        val osm = NominatimGeocoder.search(address, lat, lon, 1)
+        osm?.firstOrNull()?.let { return@withContext SearchResult.Found(it.lat, it.lon) }
+        val unreachable = hits == null && osm == null
+        // Still nothing: try the phone's own geocoder if it has one.
         try {
             @Suppress("DEPRECATION")
             val match = Geocoder(this@BaseMapActivity).getFromLocationName(address, 1)?.firstOrNull()
             if (match != null) SearchResult.Found(match.latitude, match.longitude)
-            else SearchResult.Failed(getString(R.string.address_not_found))
+            else SearchResult.Failed(getString(if (unreachable) R.string.no_internet else R.string.address_not_found))
         } catch (e: IOException) {
             Timber.tag("Search").w(e, "Geocoding failed for '%s'", address)
             SearchResult.Failed(getString(R.string.no_internet))
@@ -427,6 +613,7 @@ abstract class BaseMapActivity : AppCompatActivity() {
 
     private var suggestionJob: Job? = null
     private var suppressSuggestions = false
+    private var pinsShown = false
 
     private fun setupSearchSuggestions() {
         val box = binding.search.searchBox
@@ -434,7 +621,11 @@ abstract class BaseMapActivity : AppCompatActivity() {
             if (suppressSuggestions) return@doAfterTextChanged
             val query = text?.toString()?.trim().orEmpty()
             suggestionJob?.cancel()
-            if (query.length < 3 || COORDINATE_REGEX.matches(query)) {
+            if (query.isEmpty() && pinsShown) {
+                pinsShown = false
+                showPlaceMarkers(emptyList())
+            }
+            if (query.length < 3 || COORDINATE_REGEX.matches(query) || MapLinkParser.looksLikeLink(query)) {
                 hideSuggestions()
                 return@doAfterTextChanged
             }
@@ -448,8 +639,40 @@ abstract class BaseMapActivity : AppCompatActivity() {
     }
 
     private suspend fun fetchSuggestions(query: String): List<Suggestion> = withContext(Dispatchers.IO) {
-        if (!Geocoder.isPresent() || !isNetworkConnected()) return@withContext emptyList()
-        try {
+        if (!isNetworkConnected()) return@withContext emptyList()
+        val category = PlaceCategories.match(query)
+        val places = category?.let { OverpassSearch.search(it, lat, lon)?.take(CATEGORY_RESULTS) }.orEmpty()
+        withContext(Dispatchers.Main) {
+            if (places.isNotEmpty() || pinsShown) {
+                pinsShown = places.isNotEmpty()
+                showPlaceMarkers(places.map { MapPin(it.name, it.lat, it.lon) })
+            }
+        }
+        val nearby = places.map { Suggestion(it.name, it.detail, it.lat, it.lon) }
+        val limit = if (nearby.isEmpty()) 5 else 2
+        val addressLike = PhotonGeocoder.looksLikeAddress(query)
+        // Google's own autocomplete leads, as in Vela: it knows addresses and businesses that
+        // OpenStreetMap does not. Photon fills in behind it, and covers for it when it is down.
+        val google = GoogleSuggest.suggest(query, lat, lon, addressLike).orEmpty().take(limit)
+        val photonLimit = if (google.isEmpty()) limit else (limit - google.size).coerceAtLeast(0)
+        var photonHits: List<PhotonGeocoder.Hit>? = null
+        if (photonLimit > 0) {
+            // Address-shaped text gets the local box first, then the normal ranked search fills up.
+            val local = if (addressLike) PhotonGeocoder.search(query, lat, lon, photonLimit, hardBox = true) else null
+            val ranked = if (local == null || local.size < photonLimit) PhotonGeocoder.search(query, lat, lon, photonLimit) else null
+            photonHits = if (local == null && ranked == null) null else (local.orEmpty() + ranked.orEmpty()).take(photonLimit)
+        }
+        val fromNetwork = (google + photonHits.orEmpty())
+            .distinctBy { it.title.lowercase() + "|" + "%.3f,%.3f".format(it.lat, it.lon) }
+            .map { Suggestion(it.title, it.subtitle, it.lat, it.lon) }
+        // Nothing from either: the phone's own geocoder gets a go too.
+        (nearby + fromNetwork).ifEmpty { geocoderSuggestions(query) }
+    }
+
+    /** Fallback for when Photon cannot be reached. */
+    private fun geocoderSuggestions(query: String): List<Suggestion> {
+        if (!Geocoder.isPresent()) return emptyList()
+        return try {
             @Suppress("DEPRECATION")
             val list: List<Address> = Geocoder(this@BaseMapActivity).getFromLocationName(query, 5) ?: emptyList()
             list.mapNotNull { a ->
@@ -549,7 +772,9 @@ abstract class BaseMapActivity : AppCompatActivity() {
             1 to binding.chipDefault,
             2 to binding.chipSatellite,
             3 to binding.chipTerrain,
-            4 to binding.chipHybrid
+            4 to binding.chipHybrid,
+            5 to binding.chipLight,
+            6 to binding.chipDark
         )
     }
     private var shownMapType = -1
@@ -565,7 +790,7 @@ abstract class BaseMapActivity : AppCompatActivity() {
     }
 
     private fun syncMapType() {
-        val type = PrefManager.mapType.coerceIn(1, 4)
+        val type = PrefManager.mapType.coerceIn(1, maxMapType)
         mapTypeChips.forEach { (t, chip) -> chip.isSelected = (t == type) }
         if (type != shownMapType) {
             shownMapType = type
@@ -578,7 +803,7 @@ abstract class BaseMapActivity : AppCompatActivity() {
         outState.putInt(STATE_TAB, binding.bottomNav.selectedItemId)
     }
 
-    private fun isNightMode(): Boolean =
+    protected fun isNightMode(): Boolean =
         (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 
     private fun updateSystemBarIcons(tabId: Int) {
@@ -631,6 +856,8 @@ abstract class BaseMapActivity : AppCompatActivity() {
         private const val STATE_TAB = "selected_tab"
         private const val SAME_SPOT_EPS = 5e-5
         private const val SUGGESTION_DEBOUNCE_MS = 400L
+        private const val CATEGORY_RESULTS = 6
+        private const val APPLIED_EPSILON = 1e-7
         private const val PERMISSION_ID = 42
         private val LOCATION_PERMISSIONS =
             arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)

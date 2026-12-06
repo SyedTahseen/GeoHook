@@ -9,10 +9,20 @@ class Xshare(private val prefs: SharedPreferences) {
         get() = prefs.getBoolean(PrefKeys.START, false)
 
     val latitude: Double
-        get() = prefs.getFloat(PrefKeys.LATITUDE, PrefKeys.DEFAULT_LAT).toDouble()
+        get() = prefs.getString(PrefKeys.LATITUDE_D, null)?.toDoubleOrNull()
+            ?: prefs.getFloat(PrefKeys.LATITUDE, PrefKeys.DEFAULT_LAT).toDouble()
 
     val longitude: Double
-        get() = prefs.getFloat(PrefKeys.LONGITUDE, PrefKeys.DEFAULT_LNG).toDouble()
+        get() = prefs.getString(PrefKeys.LONGITUDE_D, null)?.toDoubleOrNull()
+            ?: prefs.getFloat(PrefKeys.LONGITUDE, PrefKeys.DEFAULT_LNG).toDouble()
+
+    /** Speed of the fake position in m/s; 0 when it is standing still. */
+    val speedMps: Float
+        get() = prefs.getFloat(PrefKeys.SPEED, 0f)
+
+    /** Heading in degrees clockwise from north, or [PrefKeys.NO_BEARING] when there is none. */
+    val bearingDeg: Float
+        get() = prefs.getFloat(PrefKeys.BEARING, PrefKeys.NO_BEARING)
 
     val isHookedSystem: Boolean
         get() = prefs.getBoolean(PrefKeys.HOOKED_SYSTEM, false)
